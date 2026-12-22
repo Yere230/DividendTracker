@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DividendTracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#06091A;--card:#0C1330;--el:#121D3A;--border:#1C2E52;
+  --gold:#E8B84B;--goldD:#B88A20;--green:#10B981;--red:#EF4444;--blue:#3B82F6;
+  --text:#E8EDF5;--muted:#6A8AAE;--dim:#2A4060;
+  --font:'Inter',-apple-system,system-ui,sans-serif;
+  --mono:'JetBrains Mono','Fira Mono','Consolas',monospace;
+}
+body{background:var(--bg);font-family:var(--font);color:var(--text);min-height:100vh}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--card)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+input,select,button{font-family:inherit}
+input[type=range]{-webkit-appearance:none;height:4px;border-radius:2px;background:var(--border);outline:none;cursor:pointer;width:100%}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;cursor:pointer;border:2px solid var(--bg);background:var(--gold)}
+select option{background:var(--el);color:var(--text)}
+
+/* LAYOUT */
+#app{min-height:100vh}
+#header{background:var(--card);border-bottom:1px solid var(--border);padding:0 20px;position:sticky;top:0;z-index:100}
+#header-inner{max-width:1240px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:60px;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--gold),var(--goldD));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:#06091A;flex-shrink:0}
+.logo-name{font-weight:800;font-size:15px;line-height:1.15}
+.logo-sub{color:var(--muted);font-size:9px;font-family:var(--mono);letter-spacing:.08em}
+nav{display:flex;gap:2px;background:var(--el);border-radius:10px;padding:3px;border:1px solid var(--border)}
+.tab-btn{display:flex;align-items:center;gap:5px;background:transparent;color:var(--muted);border:none;border-radius:8px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:12px;transition:all .15s;white-space:nowrap}
+.tab-btn.active{background:var(--gold);color:#06091A}
+.tab-btn:hover:not(.active){color:var(--text)}
+.header-stat{text-align:right;flex-shrink:0}
+.header-val{color:var(--green);font-size:13px;font-weight:700;font-family:var(--mono)}
+.header-lbl{color:var(--dim);font-size:9px;font-family:var(--mono)}
+#content{max-width:1240px;margin:0 auto;padding:20px 20px 48px}
+.page{display:none}.page.active{display:block}
+
+/* CARDS */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:12px;margin-bottom:16px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;border-top-width:2px}
+.stat-lbl{color:var(--muted);font-size:9px;letter-spacing:.12em;text-transform:uppercase;font-family:var(--mono);margin-bottom:6px}
+.stat-val{font-size:22px;font-weight:700;font-family:var(--mono);line-height:1.1}
+.stat-sub{color:var(--dim);font-size:10px;margin-top:5px;line-height:1.4}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.panel-title{color:var(--text);font-size:13px;font-weight:700;margin-bottom:12px}
+.two-col{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin-bottom:12px}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{padding:11px 13px;color:var(--muted);font-size:9px;font-family:var(--mono);letter-spacing:.1em;text-align:left;text-transform:uppercase;white-space:nowrap;background:var(--el);border-bottom:1px solid var(--border)}
+td{padding:10px 13px;border-bottom:1px solid #1C2E5218;transition:background .12s;font-size:12px}
+tr:hover td{background:#121D3A90}
+
+/* BADGES */
+.tag{border-radius:5px;padding:2px 7px;font-size:10px;font-family:var(--mono);font-weight:700;white-space:nowrap;border:1px solid transparent}
+
+/* BUTTONS */
+.btn{border-radius:9px;cursor:pointer;font-weight:700;font-size:14px;padding:9px 18px;border:none;transition:all .15s;display:inline-flex;align-items:center;gap:5px}
+.btn:hover{transform:translateY(-1px);opacity:.9}
+.btn-primary{background:linear-gradient(135deg,var(--gold),var(--goldD));color:#06091A}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover{color:var(--text)}
+.btn-danger{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.btn-sm{font-size:12px;padding:5px 11px}
+.act-btn{background:var(--el);border:1px solid var(--border);border-radius:7px;padding:5px 10px;color:var(--muted);cursor:pointer;font-size:11px;font-weight:600;font-family:inherit;transition:all .15s;display:inline-flex;align-items:center;gap:4px}
+.act-btn:hover{border-color:var(--gold);color:var(--gold)}
+.del-btn{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.28);border-radius:7px;padding:5px 10px;color:var(--red);cursor:pointer;font-size:11px;font-weight:600;font-family:inherit;transition:background .15s;display:inline-flex;align-items:center;gap:4px}
+.del-btn:hover{background:rgba(239,68,68,.22)}
+
+/* FORM */
+.field{margin-bottom:13px}
+.field label{display:block;color:var(--muted);font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:5px;font-family:var(--mono)}
+.field input,.field select{width:100%;background:var(--el);border:1px solid var(--border);border-radius:9px;padding:9px 12px;color:var(--text);font-size:14px;outline:none;transition:border-color .2s}
+.field input:focus,.field select:focus{border-color:var(--gold)}
+.two-fields{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.hint{background:var(--el);border-radius:8px;padding:8px 12px;color:var(--muted);font-size:10px;margin-bottom:10px;margin-top:2px}
+.info-bar{background:var(--el);border-radius:9px;padding:9px 13px;margin-bottom:14px;color:var(--muted);font-size:11px;border-left:3px solid var(--gold)}
+
+/* MODAL */
+#modal-overlay{display:none;position:fixed;inset:0;background:rgba(6,9,26,.92);backdrop-filter:blur(6px);z-index:999;align-items:center;justify-content:center;padding:16px}
+#modal-overlay.open{display:flex}
+#modal-box{background:var(--card);border:1px solid var(--border);border-radius:20px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto;box-shadow:0 32px 80px rgba(0,0,0,.7)}
+#modal-header{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid var(--border)}
+#modal-title{color:var(--text);font-size:16px;font-weight:700}
+#modal-close{background:var(--el);border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:18px;padding:3px 10px;border-radius:8px;transition:color .15s}
+#modal-close:hover{color:var(--text)}
+#modal-body{padding:22px}
+
+/* YEAR SWITCHER */
+.yr-bar{display:flex;gap:3px;background:var(--el);border-radius:9px;padding:3px;border:1px solid var(--border)}
+.yr-btn{background:transparent;color:var(--muted);border:none;border-radius:7px;padding:4px 13px;cursor:pointer;font-weight:700;font-size:12px;font-family:var(--mono);transition:all .15s}
+.yr-btn.active{background:var(--gold);color:#06091A}
+
+/* TABS */
+.tab-bar{display:flex;border-radius:12px 12px 0 0;overflow:hidden;border:1px solid var(--border);border-bottom:none}
+.tab-bar button{flex:1;padding:11px 0;background:var(--el);border:none;color:var(--muted);cursor:pointer;font-weight:700;font-size:13px;font-family:inherit;transition:all .2s}
+.tab-bar button.active{background:var(--card);color:var(--gold)}
+.tab-bar button:first-child{border-right:1px solid var(--border)}
+.tab-content{background:var(--card);border:1px solid var(--border);border-radius:0 0 13px 13px;overflow:hidden;margin-bottom:0}
+
+/* EMPTY STATE */
+.empty{padding:40px;text-align:center;color:var(--muted);font-size:14px}
+.empty .btn{margin-top:12px}
+
+/* MINI CARDS */
+.mini-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-bottom:14px}
+.mini-card{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:13px 16px;border-top-width:2px}
+.mini-lbl{color:var(--muted);font-size:9px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.mini-val{font-size:20px;font-weight:700;font-family:var(--mono)}
+
+/* RANKING */
+.rank-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
+.rank-card{background:var(--el);border-radius:10px;padding:12px 14px}
+.rank-nemo{font-size:10px;font-family:var(--mono);font-weight:700;margin-bottom:4px}
+.rank-val{font-size:16px;font-weight:700;font-family:var(--mono);color:var(--text)}
+.rank-pct{color:var(--muted);font-size:9px;margin-top:3px}
+
+/* PROJ PARAMS */
+.proj-wrap{display:grid;grid-template-columns:260px 1fr;gap:14px;align-items:start}
+.proj-params{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px}
+.proj-title{color:var(--gold);font-size:11px;font-family:var(--mono);font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-bottom:14px}
+.range-row{display:flex;justify-content:space-between;color:var(--dim);font-size:9px;margin-top:2px}
+.range-mid{color:var(--muted);font-family:var(--mono);font-weight:700}
+.checkbox-row{display:flex;align-items:center;gap:9px;padding:10px 12px;background:var(--el);border-radius:9px;cursor:pointer;margin-bottom:14px;user-select:none;border:1px solid var(--border);transition:border-color .2s}
+.checkbox-box{width:18px;height:18px;border-radius:4px;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0;font-size:12px;font-weight:700;color:#06091A}
+.checkbox-lbl{font-size:12px;color:var(--muted);transition:color .2s}
+.proj-summary{background:var(--el);border-radius:10px;padding:12px 14px;border:1px solid var(--border)}
+.proj-sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.proj-sum-lbl{color:var(--dim);font-size:8px;font-family:var(--mono);text-transform:uppercase}
+.proj-sum-val{font-size:13px;font-weight:700;font-family:var(--mono)}
+.legend{display:flex;gap:16px;justify-content:center;margin:8px 0 16px}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.legend-dot{width:10px;height:10px;border-radius:2px}
+
+/* OPACITY ON INACTIVE */
+.dimmed{opacity:.45}
+
+/* CALENDAR */
+.cal-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.cal-month{background:var(--el);border:1px solid var(--border);border-radius:12px;padding:12px 14px;cursor:default;transition:all .15s;position:relative;min-height:110px}
+.cal-month:hover{background:#18254a;border-color:var(--border)}
+.cal-month.cur{background:rgba(232,184,75,.08);border-color:var(--gold)}
+.cal-month.past{opacity:.55}
+.cal-month.has-pay{border-left:3px solid var(--green)}
+.cal-month-lbl{font-family:var(--mono);font-weight:700;font-size:12px;color:var(--muted);margin-bottom:8px}
+.cal-month.cur .cal-month-lbl{color:var(--gold)}
+.cal-now-badge{position:absolute;top:8px;right:10px;font-size:8px;font-family:var(--mono);font-weight:700;color:var(--gold);letter-spacing:.08em;background:rgba(232,184,75,.15);border-radius:4px;padding:2px 5px}
+.cal-dots{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px}
+.logo-img{border-radius:6px;background:#fff;padding:2px;object-fit:contain;box-sizing:border-box;flex-shrink:0;display:inline-block;vertical-align:middle}
+.logo-fb{border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:#06091A;font-weight:800;font-family:var(--mono);flex-shrink:0}
+.cal-amt{font-family:var(--mono);font-weight:700;font-size:13px;color:var(--text)}
+.cal-none{font-family:var(--mono);font-size:10px;color:var(--dim)}
+.cal-bar-wrap{background:var(--border);border-radius:3px;height:3px;margin-top:6px;overflow:hidden}
+.cal-bar{height:100%;border-radius:3px;transition:width .4s}
+.cal-detail{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:16px 18px;margin-bottom:14px}
+.cal-inst-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)18}
+.cal-inst-row:last-child{border-bottom:none}
+.cal-legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.cal-legend-item{display:flex;align-items:center;gap:5px;background:var(--el);border-radius:6px;padding:3px 9px;border:1px solid var(--border)}
+
+
+/* ÚLTIMOS 12 MESES */
+.l12-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.l12-cell{background:var(--el);border:1px solid var(--border);border-radius:10px;padding:10px 11px;min-height:78px;display:flex;flex-direction:column;justify-content:space-between;transition:all .15s}
+.l12-cell.got{background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.4);cursor:default}
+.l12-cell.got:hover{background:rgba(16,185,129,.15)}
+.l12-cell.cur{box-shadow:0 0 0 1px var(--gold) inset}
+.l12-mo{font-family:var(--mono);font-weight:700;font-size:12px;color:var(--muted)}
+.l12-mo span{font-weight:500;font-size:10px;margin-left:2px;color:var(--dim)}
+.l12-cell.got .l12-mo{color:var(--text)}
+.l12-check{color:var(--green);font-size:13px;font-weight:700;line-height:1}
+.l12-amt{font-family:var(--mono);font-weight:700;font-size:12px;color:var(--green)}
+.l12-none{font-family:var(--mono);font-size:9px;color:var(--dim);line-height:1.3}
+
+
+/* CRECIMIENTO POR INSTRUMENTO — TARJETAS + DETALLE */
+.g-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.gcard{background:var(--el);border:1px solid var(--border);border-radius:14px;padding:18px 14px 14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;position:relative;overflow:hidden;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.gcard::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--gc,var(--gold));opacity:.85}
+.gcard:hover,.gcard:focus-visible{transform:translateY(-4px);border-color:var(--gc,var(--gold));box-shadow:0 12px 28px rgba(0,0,0,.4);outline:none}
+.gcard:active{transform:translateY(-1px) scale(.99)}
+.gcard-name{font-family:var(--mono);font-weight:700;font-size:13px;color:var(--text)}
+.gcard-meta{font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.5}
+.gcard-go{font-family:var(--mono);font-size:10px;font-weight:700;color:var(--gc,var(--gold));opacity:0;transform:translateX(-5px);transition:all .18s ease}
+.gcard:hover .gcard-go,.gcard:focus-visible .gcard-go{opacity:1;transform:none}
+.g-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.g-id{display:flex;align-items:center;gap:12px}
+.g-name{font-family:var(--mono);font-weight:800;font-size:18px;line-height:1.1}
+.g-sub{color:var(--muted);font-size:11px;margin-top:3px}
+.g-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.g-seg{display:flex;gap:3px;background:var(--el);border:1px solid var(--border);border-radius:9px;padding:3px}
+.g-seg button{background:transparent;border:none;color:var(--muted);font-weight:700;font-size:11px;font-family:var(--mono);padding:5px 14px;border-radius:7px;cursor:pointer;transition:all .15s}
+.g-seg button.on{background:var(--gold);color:#06091A}
+.g-arrow{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:var(--el);color:var(--text);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center}
+.g-arrow:disabled{border-color:var(--dim);background:transparent;color:var(--dim);cursor:default}
+.g-table-wrap{max-height:230px;overflow:auto;border:1px solid var(--border);border-radius:10px}
+.gv-in{animation:gvIn .36s cubic-bezier(.2,.7,.2,1) both}
+.gv-out{animation:gvOut .18s ease both}
+@keyframes gvIn{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes gvOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-8px) scale(.99)}}
+@media (prefers-reduced-motion:reduce){.gv-in,.gv-out{animation:none}.gcard,.gcard-go{transition:none}}
+
+
+/* TENDENCIA */
+.trend-badge{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10px;font-weight:700;padding:4px 11px;border-radius:20px;border:1px solid var(--border);line-height:1.3}
+.trend-note{color:var(--dim);font-size:10px;margin-top:8px;line-height:1.5}
+
+
+/* METAS */
+.gs{display:inline-block;font-family:var(--mono);font-weight:700;font-size:11px;padding:3px 10px;border-radius:7px;border:1px solid;white-space:nowrap}
+.gs-ok{color:#10B981;background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.4)}
+.gs-bad{color:#EF4444;background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.4)}
+.gs-prog{color:#E8B84B;background:rgba(232,184,75,.1);border-color:rgba(232,184,75,.4)}
+.gs-next{color:#3B82F6;background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.4)}
+.gs-none{color:var(--muted);background:var(--el);border-color:var(--border)}
+.gs-sub{color:var(--muted);font-size:10px;margin-top:4px;font-family:var(--mono)}
+.gs-unit{color:var(--dim);font-size:10px;font-weight:500;margin-left:3px}
+.goal-bar{height:4px;background:var(--border);border-radius:3px;margin-top:5px;overflow:hidden;max-width:130px}
+.goal-bar>div{height:100%;border-radius:3px}
+.goals-wrap{max-height:480px;overflow:auto}
+.goals-wrap th{position:sticky;top:0;z-index:1}
+.gl-legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px}
+.gl-item{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.gl-item i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.field input:disabled{opacity:.6;cursor:not-allowed}
+
+
+/* DIVIDENDOS Y COMISIONES POR MES — MINI TARJETAS */
+.m-list{padding:4px 18px 20px}
+.m-sec{padding-top:18px}
+.m-head{display:flex;align-items:center;gap:12px;margin-bottom:11px}
+.m-name{font-family:var(--mono);font-weight:800;font-size:13px;color:var(--text);text-transform:uppercase;letter-spacing:.09em}
+.m-line{flex:1;height:1px;background:var(--border)}
+.m-total{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.m-total b{color:var(--green);font-size:12px}
+.m-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.mcard{position:relative;background:var(--el);border:1px solid var(--border);border-left:3px solid var(--mc,var(--gold));border-radius:11px;padding:11px 12px 10px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.mcard:hover,.mcard:focus-visible{transform:translateY(-2px);border-color:var(--mc,var(--gold));box-shadow:0 8px 20px rgba(0,0,0,.32);outline:none}
+.mcard-top{display:flex;align-items:center;gap:8px;min-width:0}
+.mcard-name{font-family:var(--mono);font-weight:700;font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.mcard-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mcard-amt{font-family:var(--mono);font-weight:700;font-size:16px;color:var(--green)}
+.mcard-sub{font-family:var(--mono);font-size:10px;line-height:1.3}
+.mcard-act{display:flex;gap:3px;opacity:0;transition:opacity .15s}
+.mcard:hover .mcard-act,.mcard:focus-within .mcard-act{opacity:1}
+@media (hover:none){.mcard-act{opacity:1}}
+.mcard-btn{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:3px 6px;font-size:11px;cursor:pointer;line-height:1;transition:all .12s}
+.mcard-btn:hover{border-color:var(--gold)}
+.mcard-del:hover{border-color:var(--red);background:rgba(239,68,68,.15)}
+.mcard-add{background:transparent;border:1px dashed var(--border);border-left:1px dashed var(--border);align-items:center;justify-content:center;color:var(--dim);font-family:var(--mono);font-size:11px;font-weight:700;min-height:62px;text-align:center}
+.mcard-add:hover,.mcard-add:focus-visible{color:var(--gold);border-color:var(--gold);box-shadow:none;background:rgba(232,184,75,.05)}
+
+/* TOOLTIP */
+#tooltip{position:fixed;pointer-events:none;z-index:9999;background:#0C1330;border:1px solid #1C2E52;border-radius:9px;padding:8px 13px;font-size:12px;font-family:var(--mono);color:#E8EDF5;box-shadow:0 8px 28px rgba(0,0,0,.6);white-space:nowrap;opacity:0;transition:opacity .1s;max-width:220px}
+#tooltip .tip-lbl{color:#6A8AAE;font-size:10px;margin-bottom:3px}
+#tooltip .tip-val{color:#E8B84B;font-weight:700;font-size:14px}
+#tooltip .tip-row{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+#tooltip .tip-dot{width:7px;height:7px;border-radius:2px;flex-shrink:0}
+
+/* RESPONSIVE — MÓVIL */
+@media (max-width: 1000px){
+  #header-inner{flex-wrap:wrap;height:auto;padding:10px 0;justify-content:center}
+  .logo{order:1}
+  nav{order:3;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .header-stat{order:2}
+}
+@media (max-width: 900px){
+  .two-col{grid-template-columns:1fr}
+  .proj-wrap{grid-template-columns:1fr}
+}
+@media (max-width: 680px){
+  #header-inner{flex-wrap:wrap;height:auto;padding:10px 0;justify-content:center}
+  .logo{order:1}
+  nav{order:3;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .header-stat{order:2}
+  #content{padding:16px 14px 40px}
+  .cal-grid{grid-template-columns:repeat(2,1fr)}
+  .l12-grid{grid-template-columns:repeat(3,1fr)}
+  .g-kpis{grid-template-columns:repeat(2,1fr)}
+  .m-list{padding:2px 12px 16px}
+  .m-cards{grid-template-columns:repeat(2,1fr)}
+  .g-grid{grid-template-columns:repeat(2,1fr)}
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .mini-grid{grid-template-columns:1fr 1fr}
+  .rank-grid{grid-template-columns:repeat(2,1fr)}
+  #tooltip{max-width:170px;font-size:11px}
+}
+@media (max-width: 420px){
+  .mini-grid{grid-template-columns:1fr}
+  .stat-grid{grid-template-columns:1fr}
+  .rank-grid{grid-template-columns:1fr}
+  .two-fields{grid-template-columns:1fr}
+  .panel,.stat-card,.mini-card{padding-left:14px;padding-right:14px}
+}
+</style>
+</head>
+<body>
+<div id="tooltip"><div class="tip-lbl" id="tip-lbl"></div><div id="tip-rows"></div></div>
+<div id="app">
+  <div id="header">
+    <div id="header-inner">
+      <div class="logo">
+        <div class="logo-icon">₿</div>
+        <div>
+          <div class="logo-name">DividendTracker</div>
+          <div class="logo-sub">INVERSIONES DIVIDENDERAS</div>
+        </div>
+      </div>
+      <nav id="main-nav">
+        <button class="tab-btn active" data-tab="dashboard">📊 Dashboard</button>
+        <button class="tab-btn" data-tab="portfolio">💼 Portafolio</button>
+        <button class="tab-btn" data-tab="dividends">💰 Dividendos</button>
+        <button class="tab-btn" data-tab="calendar">🗓 Calendario</button>
+        <button class="tab-btn" data-tab="goals">🎯 Metas</button>
+        <button class="tab-btn" data-tab="projection">📈 Proyección</button>
+      </nav>
+      <div class="header-stat">
+        <div class="header-val" id="header-total">$0</div>
+        <div class="header-lbl">dividendos totales recibidos</div>
+      </div>
+    </div>
+  </div>
+  <div id="content">
+    <div id="page-dashboard" class="page active"></div>
+    <div id="page-portfolio" class="page"></div>
+    <div id="page-dividends" class="page"></div>
+    <div id="page-calendar" class="page"></div>
+    <div id="page-goals" class="page"></div>
+    <div id="page-projection" class="page"></div>
+  </div>
+</div>
+
+<div id="modal-overlay">
+  <div id="modal-box">
+    <div id="modal-header">
+      <span id="modal-title">Modal</span>
+      <button id="modal-close">✕</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ── TOOLTIP ENGINE ────────────────────────────────────────────────────────────
+const TIPDATA = {}; // key -> {lbl, rows}
+let _tipKey = 0;
+function regTip(lbl, rows){ const k='t'+(++_tipKey); TIPDATA[k]={lbl,rows}; return k; }
+
+(function(){
+  const tip=document.getElementById('tooltip');
+
+  function showTip(e, lbl, rows){
+    document.getElementById('tip-lbl').textContent=lbl||'';
+    const rc=document.getElementById('tip-rows');
+    rc.innerHTML=rows.map(r=>`<div class="tip-row">
+      ${r.color?`<div class="tip-dot" style="background:${r.color}"></div>`:''}
+      <span style="color:${r.color||'#E8B84B'};font-weight:700;font-size:13px">${r.val}</span>
+      ${r.name?`<span style="color:#6A8AAE;font-size:10px">${r.name}</span>`:''}
+    </div>`).join('');
+    moveTip(e);
+    tip.style.opacity='1';
+  }
+
+  function moveTip(e){
+    const W=tip.offsetWidth||160, H=tip.offsetHeight||60;
+    let x=e.clientX+14, y=e.clientY-H/2;
+    if(x+W>window.innerWidth-8) x=e.clientX-W-14;
+    if(y<8) y=8;
+    if(y+H>window.innerHeight-8) y=window.innerHeight-H-8;
+    tip.style.left=x+'px'; tip.style.top=y+'px';
+  }
+
+  function hideTip(){ tip.style.opacity='0'; }
+
+  document.addEventListener('mousemove', e=>{
+    const t=e.target.closest('[data-tid]');
+    if(t){
+      const d=TIPDATA[t.getAttribute('data-tid')];
+      if(d) showTip(e, d.lbl, d.rows);
+    } else {
+      hideTip();
+    }
+  });
+  document.addEventListener('mouseleave', hideTip);
+})();
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+const fmt = (v,d=0) => (v==null||isNaN(v)) ? '—' : new Intl.NumberFormat('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+const $   = (v,d=0) => (v==null||isNaN(v)) ? '—' : '$'+fmt(v,d);
+const pct = (v,d=1) => (v==null||isNaN(v)) ? '—' : fmt(v,d)+'%';
+const uid = () => Math.random().toString(36).slice(2,10);
+const clr = ['#E8B84B','#10B981','#3B82F6','#A855F7','#F97316','#06B6D4','#EC4899','#84CC16','#F43F5E','#8B5CF6'];
+const MOS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MOF = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const INDS= ['Bancaria','Diversificado','Rentas Inmobiliarias','Aerolínea','Finanzas','Eléctrica','ETF','Minería','Retail','Otro'];
+
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function el(id){ return document.getElementById(id); }
+
+// Color único y consistente por instrumento en TODA la app.
+// Se basa en la posición del instrumento dentro del Portafolio (PORT),
+// así el mismo nemotécnico siempre tiene el mismo color sin importar la pestaña.
+function getNemoColor(nemo){
+  const idx = PORT.findIndex(p=>p.nemo===nemo);
+  if(idx>=0) return clr[idx%clr.length];
+  // Fallback estable para dividendos de instrumentos que ya no están en el Portafolio
+  let hash=0;
+  for(let i=0;i<nemo.length;i++){ hash=(hash*31+nemo.charCodeAt(i))%997; }
+  return clr[hash%clr.length];
+}
+
+// ── LOGOS DE EMPRESAS ────────────────────────────────────────────────────────
+// Dominio conocido de cada empresa (se puede cambiar por instrumento desde Portafolio → Editar).
+const LOGO_DOMAINS={
+  'CHILE':'bancochile.cl','BCI':'bci.cl','BSANTANDER':'santander.cl','LTM':'latamairlines.com',
+  'QUIÑENCO':'quinenco.cl','COLBUN':'colbun.cl','CFINRENTAS':'independencia.cl'
+};
+function cleanDomain(v){
+  return String(v||'').trim().toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').split(/[\/?#\s]/)[0];
+}
+function faviconUrl(domain){
+  return 'https://www.google.com/s2/favicons?domain='+encodeURIComponent(domain)+'&sz=128';
+}
+// Prioridad: 1) logo subido por el usuario  2) sitio web del instrumento  3) dominio conocido
+function logoSrc(nemo){
+  const p=PORT.find(x=>x.nemo===nemo);
+  if(p&&p.logoData) return p.logoData;
+  const dom=cleanDomain((p&&p.web)||LOGO_DOMAINS[nemo]||'');
+  return dom?faviconUrl(dom):'';
+}
+function logoFallbackHtml(nemo,size,extra){
+  const letter=esc(String(nemo||'?').trim().charAt(0).toUpperCase()||'?');
+  return `<span class="logo-fb" style="width:${size}px;height:${size}px;font-size:${Math.max(9,Math.round(size*0.5))}px;background:${getNemoColor(nemo)};${extra||''}" title="${esc(nemo)}">${letter}</span>`;
+}
+function logoHtml(nemo,src,size,extra){
+  if(!src) return logoFallbackHtml(nemo,size,extra);
+  return `<img class="logo-img" src="${esc(src)}" alt="${esc(nemo)}" title="${esc(nemo)}" width="${size}" height="${size}" style="width:${size}px;height:${size}px;${extra||''}" data-nemo="${esc(nemo)}" data-size="${size}" data-extra="${esc(extra||'')}" onerror="logoFail(this)"/>`;
+}
+function nemoLogoHtml(nemo,size=20,extra=''){ return logoHtml(nemo,logoSrc(nemo),size,extra); }
+// Si la imagen no carga (sin internet, bloqueada, etc.) se muestra la inicial con el color del instrumento
+function logoFail(img){
+  img.outerHTML=logoFallbackHtml(img.getAttribute('data-nemo')||'?', +img.getAttribute('data-size')||20, img.getAttribute('data-extra')||'');
+}
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+const STORAGE = {
+  get(k,def){ try{ const s=localStorage.getItem(k); return s?JSON.parse(s):def; }catch(e){ return def; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+
+const IP = [
+  {id:'p1',nemo:'CFMITNI PSA',ind:'Diversificado',qty:265,bp:4754.87,cp:4905.5},
+  {id:'p2',nemo:'CHILE',ind:'Bancaria',qty:7062,bp:146.47,cp:169},
+  {id:'p3',nemo:'CFINRENTAS',ind:'Rentas Inmobiliarias',qty:151,bp:1763.87,cp:2096.84},
+  {id:'p4',nemo:'LTM',ind:'Aerolínea',qty:1005,bp:20.44,cp:22.59},
+  {id:'p5',nemo:'QUIÑENCO',ind:'Finanzas',qty:1,bp:4398,cp:3976.1},
+  {id:'p6',nemo:'CFICD',ind:'ETF',qty:4,bp:1269.5,cp:1269.5},
+  {id:'p7',nemo:'BCI',ind:'Bancaria',qty:0,bp:58226,cp:58226},
+  {id:'p8',nemo:'COLBUN',ind:'Eléctrica',qty:0,bp:133,cp:133},
+  {id:'p9',nemo:'BSANTANDER',ind:'Bancaria',qty:0,bp:70.2,cp:70.2},
+];
+const ID = [
+  {id:'d1',nemo:'CFMITNI PSA',yr:2025,mo:9,amt:31},{id:'d2',nemo:'CFINRENTAS',yr:2025,mo:9,amt:663},
+  {id:'d3',nemo:'CHILE',yr:2025,mo:9,amt:40},{id:'d4',nemo:'CFMITNI PSA',yr:2025,mo:10,amt:180},
+  {id:'d5',nemo:'CHILE',yr:2025,mo:10,amt:185},{id:'d6',nemo:'CFMITNI PSA',yr:2025,mo:11,amt:1291},
+  {id:'d7',nemo:'CHILE',yr:2025,mo:11,amt:193},{id:'d8',nemo:'CFMITNI PSA',yr:2025,mo:12,amt:2567},
+  {id:'d9',nemo:'CFINRENTAS',yr:2025,mo:12,amt:5183},{id:'d10',nemo:'CHILE',yr:2025,mo:12,amt:640.19},
+  {id:'d11',nemo:'CFMITNI PSA',yr:2026,mo:1,amt:629},{id:'d12',nemo:'CFINRENTAS',yr:2026,mo:3,amt:2114},
+  {id:'d13',nemo:'CHILE',yr:2026,mo:3,amt:70603},{id:'d14',nemo:'CFMITNI PSA',yr:2026,mo:3,amt:9310},
+  {id:'d15',nemo:'CFINRENTAS',yr:2026,mo:4,amt:11174},{id:'d16',nemo:'CFMITNI PSA',yr:2026,mo:4,amt:7966},
+  {id:'d17',nemo:'QUIÑENCO',yr:2026,mo:5,amt:349.04},{id:'d18',nemo:'CFMITNI PSA',yr:2026,mo:5,amt:16172},
+  {id:'d19',nemo:'LTM',yr:2026,mo:5,amt:59},
+];
+const IC = [
+  {id:'c1',yr:2025,mo:9,amt:243},{id:'c2',yr:2025,mo:10,amt:651},{id:'c3',yr:2025,mo:11,amt:2061},
+  {id:'c4',yr:2025,mo:12,amt:2205},{id:'c5',yr:2026,mo:1,amt:2350},{id:'c6',yr:2026,mo:2,amt:2524},
+  {id:'c7',yr:2026,mo:3,amt:2583},{id:'c8',yr:2026,mo:4,amt:2416},{id:'c9',yr:2026,mo:5,amt:299},
+];
+
+let PORT  = STORAGE.get('div_port', IP);
+let DIVS  = STORAGE.get('div_divs', ID);
+let COMMS = STORAGE.get('div_comms', IC);
+// Objetivos de dividendo mensual por año: { 2026: 50000, 2027: 60000, ... }
+function cleanGoals(g){
+  const out={};
+  if(g&&typeof g==='object'&&!Array.isArray(g)){
+    Object.entries(g).forEach(([k,v])=>{
+      const y=parseInt(k,10), n=Number(v);
+      if(Number.isInteger(y)&&y>=2000&&y<=2100&&isFinite(n)&&n>0) out[y]=n;
+    });
+  }
+  return out;
+}
+let GOALS = cleanGoals(STORAGE.get('div_goals', {}));
+let CUR_TAB = 'dashboard';
+let CUR_YR  = 2026;
+let CUR_DIVTAB = 'divs';
+let PROJ = { init:0, rate:5, growth:3, yrs:20, reinv:false, _auto:false };
+
+function save(){ STORAGE.set('div_port',PORT); STORAGE.set('div_divs',DIVS); STORAGE.set('div_comms',COMMS); STORAGE.set('div_goals',GOALS); }
+
+// ── EXPORTAR / IMPORTAR / BORRAR DATOS ───────────────────────────────────────
+function exportData(){
+  const payload={
+    app:'DividendTracker', version:1, exportedAt:new Date().toISOString(),
+    port:PORT, divs:DIVS, comms:COMMS, goals:GOALS
+  };
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=`DividendTracker_Backup_${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+function triggerImport(){ el('import-file-input').click(); }
+
+function resetRuntimeState(){
+  // Limpia todos los estados de navegación (ventanas de gráficos, filtros, detalle seleccionado)
+  window._chartOffset=undefined;
+  window._compYrFilter=undefined;
+  window._growthNemo=null; window._growthMode='pay'; window._growthOff=undefined;
+  window._calDetailMo=undefined;
+  window._goalsOff=undefined;
+  PROJ={init:0,rate:5,growth:3,yrs:20,reinv:false,_auto:false};
+}
+
+function handleImportFile(e){
+  const file=e.target.files[0];
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(!data||!Array.isArray(data.port)||!Array.isArray(data.divs)||!Array.isArray(data.comms)){
+        alert('El archivo no tiene el formato esperado de un respaldo de DividendTracker.');
+        return;
+      }
+      const hasGoals=!!data.goals&&typeof data.goals==='object'&&!Array.isArray(data.goals);
+      const goalsLine=hasGoals?`\n• ${Object.keys(cleanGoals(data.goals)).length} objetivos de metas`:'\n(Este respaldo no incluye metas: se conservarán las que tienes ahora.)';
+      const ok=confirm(`Se importarán:\n• ${data.port.length} instrumentos\n• ${data.divs.length} dividendos\n• ${data.comms.length} comisiones${goalsLine}\n\nEsto REEMPLAZARÁ todos tus datos actuales. ¿Continuar?`);
+      if(!ok) return;
+      PORT=data.port; DIVS=data.divs; COMMS=data.comms;
+      if(hasGoals) GOALS=cleanGoals(data.goals);
+      save();
+      resetRuntimeState();
+      render();
+      alert('Datos importados correctamente.');
+    }catch(err){
+      alert('No se pudo leer el archivo. Asegúrate de que sea un respaldo válido de DividendTracker (.json).');
+    }
+    el('import-file-input').value='';
+  };
+  reader.readAsText(file);
+}
+
+function resetAllData(){
+  if(!confirm('¿Borrar TODOS los datos (portafolio, dividendos, comisiones y metas)?\n\nEsta acción no se puede deshacer. Te recomendamos exportar un respaldo primero con el botón "Exportar".')) return;
+  if(!confirm('Confirma una vez más: se eliminará TODO permanentemente. ¿Continuar?')) return;
+  PORT=[]; DIVS=[]; COMMS=[]; GOALS={};
+  save();
+  resetRuntimeState();
+  render();
+}
+
+// ── SVG CHARTS ───────────────────────────────────────────────────────────────
+// ── TENDENCIA ANUAL (línea sobre las barras) ────────────────────────────────
+// rows: [{yr,total,partial}] ordenadas por año. Ajusta una recta (mínimos cuadrados) a los totales anuales.
+// El año en curso es parcial, así que se excluye del cálculo siempre que haya al menos 2 años completos
+// (si no, en enero cualquier tendencia saldría "a la baja" solo porque el año recién empieza).
+function trendFit(rows){
+  if(!rows||rows.length<2) return null;
+  const done=rows.filter(r=>!r.partial);
+  const use=done.length>=2?done:rows;
+  const n=use.length;
+  const mx=use.reduce((s,r)=>s+r.yr,0)/n, my=use.reduce((s,r)=>s+r.total,0)/n;
+  let sxx=0,sxy=0;
+  use.forEach(r=>{ sxx+=(r.yr-mx)*(r.yr-mx); sxy+=(r.yr-mx)*(r.total-my); });
+  const slope=sxx?sxy/sxx:0, icpt=my-slope*mx;
+  const rel=my>0?slope/my:0; // cambio anual relativo al promedio
+  const dir=rel>0.02?'up':rel<-0.02?'down':'flat';
+  return{slope,icpt,dir,n,usedPartial:use.some(r=>r.partial),excludedPartial:done.length>=2&&rows.some(r=>r.partial),at:y=>icpt+slope*y};
+}
+function trendColor(fit){ return fit.dir==='up'?'#10B981':fit.dir==='down'?'#EF4444':'#6A8AAE'; }
+function trendWord(fit){ return fit.dir==='up'?'al alza':fit.dir==='down'?'a la baja':'estable'; }
+function trendPerYear(fit){
+  return fit.dir==='flat'?'sin cambios relevantes':`≈ ${fit.slope>=0?'+':'−'}${$(Math.abs(Math.round(fit.slope)))} por año`;
+}
+function trendBadgeHtml(fit){
+  if(!fit) return `<span class="trend-badge" style="color:var(--dim)">Tendencia: se necesitan al menos 2 años con dividendos</span>`;
+  const col=trendColor(fit), ar=fit.dir==='up'?'▲':fit.dir==='down'?'▼':'▬';
+  return `<span class="trend-badge" style="color:${col};border-color:${col}55;background:${col}14"><svg width="20" height="6" viewBox="0 0 20 6" aria-hidden="true"><line x1="0" y1="3" x2="20" y2="3" stroke="currentColor" stroke-width="2" stroke-dasharray="5 3"/></svg>${ar} Tendencia ${trendWord(fit)} · ${trendPerYear(fit)}</span>`;
+}
+function trendNoteHtml(fit){
+  if(!fit) return '';
+  const msg=fit.usedPartial?'La tendencia incluye el año en curso (parcial): mientras no cierre el año, la línea puede verse más baja de lo real.'
+    :fit.excludedPartial?'La tendencia se calcula con los años completos; no incluye el año en curso.'
+    :'Línea de tendencia lineal calculada con el total de cada año.';
+  return `<div class="trend-note">${msg}</div>`;
+}
+// xs/ys: posición en píxeles de la recta en cada barra visible. plot: área del gráfico (recorta lo que se salga).
+function svgTrendLine(xs,ys,fit,plot){
+  if(xs.length<2) return '';
+  const col=trendColor(fit), cid='tc'+(++_tipKey);
+  const d=xs.map((x,i)=>`${i?'L':'M'}${x.toFixed(1)},${ys[i].toFixed(1)}`).join(' ');
+  const tid=regTip('Tendencia',[{val:trendWord(fit).charAt(0).toUpperCase()+trendWord(fit).slice(1),color:col},{val:trendPerYear(fit),color:'#6A8AAE'}].concat(fit.usedPartial?[{val:'Incluye el año en curso (parcial)',color:'#E8B84B'}]:[]));
+  const lx=xs[xs.length-1], ly=Math.min(plot.y+plot.h,Math.max(plot.y,ys[ys.length-1]));
+  return `<clipPath id="${cid}"><rect x="${plot.x}" y="${plot.y}" width="${plot.w}" height="${plot.h}"/></clipPath>`
+    +`<g clip-path="url(#${cid})"><path d="${d}" fill="none" stroke="${col}" stroke-width="2.4" stroke-dasharray="7 5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`
+    +`<path d="${d}" fill="none" stroke="transparent" stroke-width="14" data-tid="${tid}" style="cursor:help"/></g>`
+    +`<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.6" fill="${col}" stroke="#06091A" stroke-width="1.5" pointer-events="none"/>`;
+}
+
+function svgBarChart(data, lKey='lbl', vKey='amt', color='#E8B84B', h=180, fit=null){
+  const vals=data.map(d=>d[vKey]||0);
+  if(!data.length||vals.every(v=>!v)) return `<div style="padding:24px;text-align:center;color:var(--muted);font-size:12px;font-family:var(--font)">Aún no hay datos suficientes para mostrar este gráfico.</div>`;
+  const tVals=fit?data.map(d=>fit.at(d.yr)).filter(v=>isFinite(v)):[];
+  const maxV=Math.max(...vals,...tVals,1);
+  const W=560,H=h,pL=48,pB=28,pT=8,pR=8;
+  const cW=W-pL-pR, cH=H-pB-pT;
+  const n=data.length, gap=cW/Math.max(n,1);
+  const bW=Math.max(6,gap*0.65);
+  const fmtY=v=>v>=1e6?`${(v/1e6).toFixed(1)}M`:v>=1000?`${Math.round(v/1000)}K`:`${Math.round(v)}`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;overflow:visible">`;
+  for(let i=0;i<=4;i++){
+    const y=pT+cH*(1-i/4);
+    s+=`<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#1C2E52" stroke-width="1"/>`;
+    s+=`<text x="${pL-6}" y="${y+4}" text-anchor="end" fill="#6A8AAE" font-size="9" font-family="var(--mono)">${fmtY(maxV*i/4)}</text>`;
+  }
+  data.forEach((d,i)=>{
+    const v=d[vKey]||0, bh=Math.max(2,(v/maxV)*cH);
+    const bx=pL+gap*i+(gap-bW)/2, by=pT+cH-bh;
+    const fill=v>0?color:'#1C2E5260';
+    const lbl=String(d[lKey]||'');
+    const tid=regTip(lbl, [{val:$(v), color:v>0?color:'#6A8AAE'}]);
+    s+=`<rect x="${bx.toFixed(1)}" y="${pT}" width="${bW.toFixed(1)}" height="${cH}" fill="transparent" data-tid="${tid}" style="cursor:default"/>`;
+    s+=`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bW.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}" rx="3" pointer-events="none"/>`;
+    if(n<=16) s+=`<text x="${(bx+bW/2).toFixed(1)}" y="${H-pB+14}" text-anchor="middle" fill="#6A8AAE" font-size="9" font-family="var(--mono)" pointer-events="none">${esc(lbl)}</text>`;
+  });
+  if(fit&&n>=2){
+    const xs=data.map((_,i)=>pL+gap*i+gap/2), ys=data.map(d=>pT+cH-(fit.at(d.yr)/maxV)*cH);
+    s+=svgTrendLine(xs,ys,fit,{x:pL,y:pT,w:cW,h:cH});
+  }
+  return s+`</svg>`;
+}
+
+function svgDonut(data, size=150){
+  if(!data.length) return `<svg viewBox="0 0 ${size} ${size}" style="width:${size}px;height:${size}px"><circle cx="${size/2}" cy="${size/2}" r="${size*0.35}" fill="none" stroke="#1C2E52" stroke-width="${size*0.12}"/></svg>`;
+  const total=data.reduce((s,d)=>s+(d.val||0),0)||1;
+  const cx=size/2,cy=size/2,R=size*0.38,ri=size*0.24;
+  let angle=-Math.PI/2, s=`<svg viewBox="0 0 ${size} ${size}" style="width:${size}px;height:${size}px;overflow:visible">`;
+  data.forEach(d=>{
+    const sweep=(d.val/total)*Math.PI*2;
+    if(sweep<0.001){angle+=sweep;return;}
+    const a1=angle,a2=angle+sweep;
+    const x1=cx+R*Math.cos(a1),y1=cy+R*Math.sin(a1);
+    const x2=cx+R*Math.cos(a2),y2=cy+R*Math.sin(a2);
+    const ix1=cx+ri*Math.cos(a1),iy1=cy+ri*Math.sin(a1);
+    const ix2=cx+ri*Math.cos(a2),iy2=cy+ri*Math.sin(a2);
+    const lg=sweep>Math.PI?1:0;
+    const pctStr=(d.val/total*100).toFixed(1)+'%';
+    const tid=regTip(d.name, [
+      {val:$(d.val), color:d.color},
+      {val:pctStr, color:'#6A8AAE', name:'del portafolio'}
+    ]);
+    s+=`<path d="M${ix1.toFixed(2)},${iy1.toFixed(2)} L${x1.toFixed(2)},${y1.toFixed(2)} A${R},${R} 0 ${lg} 1 ${x2.toFixed(2)},${y2.toFixed(2)} L${ix2.toFixed(2)},${iy2.toFixed(2)} A${ri},${ri} 0 ${lg} 0 ${ix1.toFixed(2)},${iy1.toFixed(2)} Z"
+      fill="${d.color}" stroke="#06091A" stroke-width="1.5" style="cursor:pointer;transition:opacity .15s"
+      data-tid="${tid}"
+      onmouseenter="this.style.opacity='.75'" onmouseleave="this.style.opacity='1'"/>`;
+    angle=a2;
+  });
+  return s+'</svg>';
+}
+
+function svgArea(data, keys, colors, h=200){
+  const W=560,H=h,pL=54,pB=28,pT=8,pR=8;
+  const cW=W-pL-pR, cH=H-pB-pT, n=data.length;
+  const allVals=data.flatMap(d=>keys.map(k=>d[k]||0));
+  const maxV=Math.max(...allVals,1);
+  const xP=i=>pL+(i/(n-1||1))*cW;
+  const yP=v=>pT+cH-(v/maxV)*cH;
+  const fmtY=v=>v>=1e6?`${(v/1e6).toFixed(1)}M`:v>=1000?`${Math.round(v/1000)}K`:`${Math.round(v)}`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;overflow:visible"><defs>`;
+  keys.forEach((k,i)=>{
+    s+=`<linearGradient id="ag${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${colors[i]}" stop-opacity="0.35"/><stop offset="100%" stop-color="${colors[i]}" stop-opacity="0"/></linearGradient>`;
+  });
+  s+=`</defs>`;
+  for(let i=0;i<=4;i++){
+    const y=pT+cH*(1-i/4);
+    s+=`<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#1C2E52" stroke-width="1"/>`;
+    s+=`<text x="${pL-6}" y="${y+4}" text-anchor="end" fill="#6A8AAE" font-size="9" font-family="var(--mono)">${fmtY(maxV*i/4)}</text>`;
+  }
+  if(n>1){
+    keys.forEach((k,ki)=>{
+      const pts=data.map((_,i)=>`${xP(i).toFixed(1)},${yP(data[i][k]||0).toFixed(1)}`);
+      const area=`M${xP(0).toFixed(1)},${yP(0).toFixed(1)} L${pts.join(' L')} L${xP(n-1).toFixed(1)},${(pT+cH).toFixed(1)} L${xP(0).toFixed(1)},${(pT+cH).toFixed(1)} Z`;
+      s+=`<path d="${area}" fill="url(#ag${ki})" pointer-events="none"/>`;
+      s+=`<path d="M${pts.join(' L')}" fill="none" stroke="${colors[ki]}" stroke-width="2" pointer-events="none"/>`;
+    });
+    keys.forEach((k,ki)=>{
+      data.forEach((d,i)=>{
+        s+=`<circle cx="${xP(i).toFixed(1)}" cy="${yP(d[k]||0).toFixed(1)}" r="3" fill="${colors[ki]}" stroke="#06091A" stroke-width="1.5" pointer-events="none"/>`;
+      });
+    });
+  }
+  // invisible vertical hover bands — one per data point
+  const bandW=n>1?cW/(n-1):cW;
+  data.forEach((d,i)=>{
+    const cx=xP(i);
+    const bx=i===0?pL:cx-bandW/2;
+    const bw=i===0||i===n-1?bandW/2:bandW;
+    const lbl=String(d.año||d.lbl||'');
+    const nameMap={capital:'Capital',acumulado:'Divs Acumulados',dividendo:'Dividendo Anual'};
+    const rows=keys.map((k,ki)=>({val:$(d[k]||0), color:colors[ki], name:nameMap[k]||k}));
+    const tid=regTip(lbl, rows);
+    s+=`<rect x="${Math.max(pL,bx).toFixed(1)}" y="${pT}" width="${Math.max(8,bw).toFixed(1)}" height="${cH}" fill="transparent" data-tid="${tid}" style="cursor:default"/>`;
+  });
+  const step=Math.max(1,Math.floor(n/8));
+  data.forEach((d,i)=>{ if(i%step===0||i===n-1) s+=`<text x="${xP(i).toFixed(1)}" y="${H-pB+14}" text-anchor="middle" fill="#6A8AAE" font-size="8" font-family="var(--mono)" pointer-events="none">${esc(String(d.año||d.lbl||''))}</text>`; });
+  return s+'</svg>';
+}
+
+// ── MODAL ────────────────────────────────────────────────────────────────────
+function openModal(title, bodyHtml, w=500){
+  el('modal-title').textContent=title;
+  el('modal-body').innerHTML=bodyHtml;
+  el('modal-box').style.maxWidth=w+'px';
+  el('modal-overlay').classList.add('open');
+}
+function closeModal(){ el('modal-overlay').classList.remove('open'); }
+el('modal-close').onclick=closeModal;
+el('modal-overlay').onclick=e=>{ if(e.target===el('modal-overlay')) closeModal(); };
+
+// ── DASHBOARD ────────────────────────────────────────────────────────────────
+function renderDashboard(){
+  const inv  = PORT.reduce((s,p)=>s+p.qty*p.bp,0);
+  const cur  = PORT.reduce((s,p)=>s+p.qty*p.cp,0);
+  const totD = DIVS.reduce((s,d)=>s+d.amt,0);
+  const totC = COMMS.reduce((s,c)=>s+c.amt,0);
+  const yoc  = inv>0?totD/inv*100:0;
+  const gPct = inv>0?(cur-inv)/inv*100:0;
+  const rentPct=inv>0?(cur+totD-inv)/inv*100:0;
+  const activos=PORT.filter(p=>p.qty>0).length;
+
+  // annual — total dividends per year
+  const yrMap={};
+  DIVS.forEach(d=>{ yrMap[d.yr]=(yrMap[d.yr]||0)+d.amt; });
+  const allAnnual=Object.entries(yrMap).sort(([a],[b])=>+a-+b)
+    .map(([yr,v])=>({lbl:String(yr),yr:+yr,amt:Math.round(v)}));
+  // Tendencia: se ajusta con TODOS los años (no solo los visibles) para que no cambie al mover la ventana
+  const annFit=trendFit(allAnnual.map(a=>({yr:a.yr,total:a.amt,partial:a.yr===new Date().getFullYear()})));
+
+  // ventana deslizable de 10 años
+  const WINDOW=10;
+  const totalYrs=allAnnual.length;
+  // offset: cuántos años desplazamos desde el inicio (persiste en window)
+  if(window._chartOffset===undefined||window._chartOffset>Math.max(0,totalYrs-WINDOW)){
+    window._chartOffset=Math.max(0,totalYrs-WINDOW); // por defecto: mostrar los más recientes
+  }
+  const offset=window._chartOffset;
+  const visData=allAnnual.slice(offset, offset+WINDOW);
+  const canLeft=offset>0;
+  const canRight=offset+WINDOW<totalYrs;
+  const rangeStart=visData[0]?.lbl||'';
+  const rangeEnd=visData[visData.length-1]?.lbl||'';
+
+  // by stock
+  const sMap={};
+  DIVS.forEach(d=>{ sMap[d.nemo]=(sMap[d.nemo]||0)+d.amt; });
+  const byStock=Object.entries(sMap).sort(([,a],[,b])=>b-a)
+    .map(([nemo,amt])=>({nemo,amt:Math.round(amt),color:getNemoColor(nemo)}));
+
+  // pie — ordenado de mayor a menor
+  const pie=PORT.filter(p=>p.qty>0)
+    .map(p=>({name:p.nemo,val:p.qty*p.bp,color:getNemoColor(p.nemo)}))
+    .sort((a,b)=>b.val-a.val);
+
+  // años disponibles para informe
+  const availYears=[...new Set(DIVS.map(d=>d.yr))].sort((a,b)=>b-a);
+
+  const rentCol=rentPct>=0?'var(--green)':'var(--red)';
+  let html=`
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:10px">
+    <span style="font-size:18px;font-weight:700;color:var(--text)">Dashboard</span>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="color:var(--muted);font-size:12px">Informe anual:</span>
+      <select id="report-yr" style="background:var(--el);border:1px solid var(--border);border-radius:8px;padding:6px 10px;color:var(--text);font-size:12px;font-family:var(--mono);outline:none;cursor:pointer">
+        ${availYears.map(y=>`<option value="${y}">${y}</option>`).join('')}
+        ${availYears.length===0?`<option value="${new Date().getFullYear()}">${new Date().getFullYear()}</option>`:''}
+      </select>
+      <button class="btn btn-primary" style="font-size:12px;padding:7px 14px;display:flex;align-items:center;gap:6px" onclick="downloadReport()">
+        <span>📄</span> Generar Informe PDF
+      </button>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:flex-end;align-items:center;gap:7px;margin-bottom:14px;flex-wrap:wrap">
+    <span style="color:var(--dim);font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;margin-right:2px">Datos:</span>
+    <button class="btn btn-ghost btn-sm" onclick="exportData()" title="Descargar un respaldo de todos tus datos">⬇️ Exportar</button>
+    <button class="btn btn-ghost btn-sm" onclick="triggerImport()" title="Restaurar datos desde un respaldo">⬆️ Importar</button>
+    <button class="btn btn-danger btn-sm" onclick="resetAllData()" title="Eliminar todos los datos">🗑️ Borrar Todo</button>
+    <input type="file" id="import-file-input" accept="application/json" style="display:none" onchange="handleImportFile(event)"/>
+  </div>
+  <div class="stat-grid">
+    <div class="stat-card" style="border-top-color:var(--gold);cursor:pointer" onclick="editTotalInvertido()" title="Haz clic para editar el total invertido">
+      <div class="stat-lbl">Total Invertido <span style="color:var(--dim);font-size:8px">✏️ editar</span></div>
+
+      <div class="stat-val" style="color:var(--gold)" id="dash-inv-val">${$(inv)}</div>
+      <div class="stat-sub">${activos} instrumentos activos</div>
+    </div>
+    <div class="stat-card" style="border-top-color:var(--green)"><div class="stat-lbl">Dividendos Totales</div><div class="stat-val" style="color:var(--green)">${$(totD)}</div><div class="stat-sub">Desde el inicio de tus inversiones</div></div>
+    <div class="stat-card" style="border-top-color:var(--blue)"><div class="stat-lbl">Yield on Cost</div><div class="stat-val" style="color:var(--blue)">${pct(yoc)}</div><div class="stat-sub">Rendimiento sobre costo promedio</div></div>
+    <div class="stat-card" style="border-top-color:${rentCol}"><div class="stat-lbl">Rentab. Total</div><div class="stat-val" style="color:${rentCol}">${pct(rentPct)}</div><div class="stat-sub">Revalorización capital: ${pct(gPct)}</div></div>
+  </div>
+  <div class="two-col">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px">
+        <div>
+          <div class="panel-title" style="margin-bottom:2px">Dividendos Totales por Año</div>
+          ${totalYrs>0?`<span style="font-size:10px;color:var(--muted);font-family:var(--mono)">${totalYrs} año${totalYrs!==1?'s':''} registrados · ${$(totD)} total</span>`:''}
+        </div>
+        ${totalYrs>WINDOW?`
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          <button onclick="shiftChart(-1)" style="width:28px;height:28px;border-radius:7px;border:1px solid ${canLeft?'var(--border)':'var(--dim)'};background:${canLeft?'var(--el)':'transparent'};color:${canLeft?'var(--text)':'var(--dim)'};cursor:${canLeft?'pointer':'default'};font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s" ${canLeft?'':'disabled'}>‹</button>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--muted);min-width:70px;text-align:center">${rangeStart}–${rangeEnd}</span>
+          <button onclick="shiftChart(1)" style="width:28px;height:28px;border-radius:7px;border:1px solid ${canRight?'var(--border)':'var(--dim)'};background:${canRight?'var(--el)':'transparent'};color:${canRight?'var(--text)':'var(--dim)'};cursor:${canRight?'pointer':'default'};font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s" ${canRight?'':'disabled'}>›</button>
+        </div>`:
+        `${totalYrs>0?`<span style="font-family:var(--mono);font-size:10px;color:var(--dim)">${rangeStart}${rangeEnd&&rangeEnd!==rangeStart?'–'+rangeEnd:''}</span>`:''}`}
+      </div>
+      ${totalYrs>0?`<div style="margin-bottom:10px">${trendBadgeHtml(annFit)}</div>`:''}
+      ${svgBarChart(visData,'lbl','amt','#E8B84B',190,annFit)}
+      ${trendNoteHtml(annFit)}
+    </div>
+    <div class="panel"><div class="panel-title">Distribución del Portafolio</div>
+      ${pie.length===0
+        ? `<div class="empty" style="padding:28px 0;font-size:12px">Sin instrumentos activos en el portafolio. Agrega acciones en la pestaña Portafolio para ver la distribución.</div>`
+        : `<div style="display:flex;align-items:center;gap:12px">
+            <div style="flex-shrink:0">${svgDonut(pie,150)}</div>
+            <div style="flex:1;overflow:hidden">
+              ${pie.map(d=>`<div style="display:flex;align-items:center;gap:6px;margin-bottom:7px">
+                <div style="width:7px;height:7px;border-radius:2px;background:${d.color};flex-shrink:0"></div>
+                <span style="color:var(--muted);font-size:10px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.name)}</span>
+                <span style="color:var(--text);font-size:10px;font-family:var(--mono);flex-shrink:0">${inv>0?Math.round(d.val/inv*100)+'%':'—'}</span>
+              </div>`).join('')}
+            </div>
+          </div>`}
+    </div>
+  </div>
+  ${buildLast12Panel()}
+  <div class="panel"><div class="panel-title">Ranking — Dividendos Totales por Instrumento</div>
+    ${byStock.length===0
+      ? `<div class="empty" style="padding:28px 0;font-size:12px">Aún no has registrado dividendos. Ve a la pestaña Dividendos para agregar el primero.</div>`
+      : `<div class="rank-grid">
+          ${byStock.map(s=>`<div class="rank-card" style="border-left:3px solid ${s.color}">
+            <div class="rank-nemo" style="color:${s.color}">${esc(s.nemo)}</div>
+            <div class="rank-val">${$(s.amt)}</div>
+            <div class="rank-pct">${totD>0?(s.amt/totD*100).toFixed(1)+'% del total':''}</div>
+          </div>`).join('')}
+        </div>`}
+  </div>
+  ${buildComparisonPanel()}
+  `;
+  el('page-dashboard').innerHTML=html;
+}
+
+// ── PORTFOLIO ────────────────────────────────────────────────────────────────
+function renderPortfolio(){
+  const dMap={};
+  DIVS.forEach(d=>{ dMap[d.nemo]=(dMap[d.nemo]||0)+d.amt; });
+
+  let rows='';
+  PORT.forEach((p)=>{
+    const inv=p.qty*p.bp, cur=p.qty*p.cp;
+    const d2=dMap[p.nemo]||0;
+    const yoc=inv>0?d2/inv*100:0;
+    const gVal=cur-inv, gP=inv>0?gVal/inv*100:0;
+    const gCol=gVal>=0?'var(--green)':'var(--red)';
+    const gAr=gP>=0?'▲':'▼';
+    const iCol=getNemoColor(p.nemo);
+    rows+=`<tr class="${p.qty>0?'':'dimmed'}">
+      <td><div style="display:flex;align-items:center;gap:7px"><div style="width:8px;height:8px;border-radius:2px;background:${iCol};flex-shrink:0"></div><span style="font-family:var(--mono);font-weight:700">${esc(p.nemo)}</span></div></td>
+      <td><span class="tag" style="background:${iCol}22;color:${iCol};border-color:${iCol}33">${esc(p.ind)}</span></td>
+      <td style="font-family:var(--mono)">${fmt(p.qty)}</td>
+      <td style="font-family:var(--mono);color:var(--muted)">${$(p.bp,2)}</td>
+      <td style="font-family:var(--mono)">${$(p.cp,2)}</td>
+      <td style="font-family:var(--mono);color:var(--muted)">${$(inv)}</td>
+      <td style="font-family:var(--mono)">${$(cur)}</td>
+      <td style="font-family:var(--mono)"><span style="color:${gCol};font-weight:700">${$(Math.abs(gVal))}</span> <span style="color:${gCol};font-size:10px">${gAr}${Math.abs(gP).toFixed(1)}%</span></td>
+      <td style="font-family:var(--mono);color:var(--gold);font-weight:700;font-size:13px">${inv>0?pct(yoc):'—'}</td>
+      <td style="font-family:var(--mono);color:var(--green);font-weight:700">${d2>0?$(d2):'—'}</td>
+      <td><div style="display:flex;gap:5px">
+        <button class="act-btn" onclick="editPortfolio('${p.id}')">✏️ Editar</button>
+        <button class="del-btn" onclick="delPortfolio('${p.id}')">🗑️ Eliminar</button>
+      </div></td>
+    </tr>`;
+  });
+
+  el('page-portfolio').innerHTML=`
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <span style="font-size:18px;font-weight:700">Portafolio</span>
+    <button class="btn btn-primary" onclick="newPortfolio()">+ Agregar Instrumento</button>
+  </div>
+  <div class="panel" style="padding:0;margin-bottom:14px">
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Instrumento</th><th>Sector</th><th>Acciones</th><th>P. Compra</th><th>P. Actual</th>
+          <th>Invertido</th><th>Valor Actual</th><th>Ganancia Capital</th><th>YoC</th><th>Divs Recibidos</th><th>Acciones</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </div>
+  <div class="panel"><div id="growth-host">${buildGrowthInner()}</div></div>`;
+}
+
+function portModalHtml(p=null){
+  const isNew=!p;
+  const portId=p?p.id:'';
+  const saveFn=portId?`savePortfolioById('${portId}')`:'savePortfolio()';
+  const nemo=p?p.nemo:'', ind=p?p.ind:INDS[0], qty=p?p.qty:'', bp=p?p.bp:'', cp=p?p.cp:'';
+  const infoBar=!isNew?`<div class="info-bar">Puedes modificar cualquier campo. Los cambios se guardan automáticamente.</div>`:'';
+  const indsOpts=INDS.map(x=>`<option value="${x}"${x===ind?' selected':''}>${x}</option>`).join('');
+  const webVal=p?(p.web||LOGO_DOMAINS[p.nemo]||''):'';
+  const logoPrev=p?nemoLogoHtml(p.nemo,40):logoFallbackHtml('?',40,'');
+  return `
+  ${infoBar}
+  <div class="field"><label>Nemotécnico (nombre de la acción)</label><input id="f-nemo" value="${esc(nemo)}" placeholder="Ej: CHILE, LTM, BSANTANDER"/></div>
+  <div class="field"><label>Industria / Sector</label><select id="f-ind">${indsOpts}</select></div>
+  <div class="two-fields">
+    <div class="field"><label>N° de Acciones que posees</label><input id="f-qty" type="number" value="${qty}" placeholder="0"/></div>
+    <div class="field"><label>Precio de Compra Promedio (CLP)</label><input id="f-bp" type="number" value="${bp}" placeholder="0"/></div>
+  </div>
+  <div class="field"><label>Precio Actual de la Acción (CLP)</label><input id="f-cp" type="number" value="${cp}" placeholder="0"/></div>
+  <div class="hint">💡 Actualiza el <b style="color:var(--text)">Precio Actual</b> cada vez que quieras ver tu ganancia de capital al día.</div>
+  <div class="field"><label>Logo de la empresa (se muestra en el Calendario)</label>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div id="logo-preview" style="flex-shrink:0">${logoPrev}</div>
+      <input id="f-web" value="${esc(webVal)}" placeholder="Sitio web de la empresa, ej: bancochile.cl" oninput="updateLogoPreview()"/>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <label class="btn btn-ghost btn-sm" style="cursor:pointer;margin:0;text-transform:none;letter-spacing:0;font-family:inherit;color:var(--muted)">📁 Subir logo propio<input type="file" id="f-logo-file" accept="image/*" style="display:none" onchange="handleLogoFile(event)"/></label>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="clearCustomLogo()">Quitar logo propio</button>
+    </div>
+    <div style="color:var(--muted);font-size:10px;margin-top:6px;line-height:1.5">El logo se busca automáticamente con el sitio web. Si no aparece o no te gusta, sube tu propia imagen. Si no hay logo, se muestra la inicial del instrumento.</div>
+  </div>
+  <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:6px">
+    <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="${saveFn}">${isNew?'Agregar al Portafolio':'Guardar Cambios'}</button>
+  </div>`;
+}
+
+function newPortfolio(){
+  window._editPortId=null; window._tmpLogo=undefined;
+  openModal('➕ Nuevo Instrumento', portModalHtml(null));
+}
+function editPortfolio(id){
+  const p=PORT.find(x=>x.id===id);
+  if(!p) return;
+  window._editPortId=id; window._tmpLogo=undefined;
+  openModal('✏️ Editar Instrumento', portModalHtml(p));
+}
+
+// _tmpLogo: undefined = sin cambios · '' = quitar logo propio · 'data:...' = logo nuevo
+function updateLogoPreview(){
+  const box=el('logo-preview'); if(!box) return;
+  const nemo=((el('f-nemo')&&el('f-nemo').value)||'').toUpperCase().trim()||'?';
+  let src='';
+  if(window._tmpLogo) src=window._tmpLogo;
+  else if(window._tmpLogo===undefined){
+    const p=window._editPortId?PORT.find(x=>x.id===window._editPortId):null;
+    if(p&&p.logoData) src=p.logoData;
+  }
+  if(!src){ const d=cleanDomain(el('f-web')&&el('f-web').value); if(d) src=faviconUrl(d); }
+  box.innerHTML=logoHtml(nemo,src,40,'');
+}
+function handleLogoFile(e){
+  const file=e.target.files[0];
+  if(!file) return;
+  if(!file.type||file.type.indexOf('image/')!==0){ alert('Selecciona un archivo de imagen (PNG, JPG, SVG o WEBP).'); e.target.value=''; return; }
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    const img=new Image();
+    img.onload=function(){
+      const S=96, cv=document.createElement('canvas');
+      cv.width=S; cv.height=S;
+      const iw=img.naturalWidth||S, ih=img.naturalHeight||S;
+      const r=Math.min(S/iw,S/ih), w=iw*r, h=ih*r;
+      cv.getContext('2d').drawImage(img,(S-w)/2,(S-h)/2,w,h);
+      window._tmpLogo=cv.toDataURL('image/png');
+      updateLogoPreview();
+    };
+    img.onerror=function(){ alert('No se pudo leer esa imagen. Prueba con otro archivo.'); };
+    img.src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value='';
+}
+function clearCustomLogo(){ window._tmpLogo=''; updateLogoPreview(); }
+function savePortfolioById(id){ savePortfolio(id); }
+function savePortfolio(id){
+  const nemo=(el('f-nemo').value||'').toUpperCase().trim();
+  if(!nemo){ alert('El nemotécnico no puede estar vacío.'); return; }
+  const old=id?PORT.find(x=>x.id===id):null;
+  const web=cleanDomain(el('f-web')?el('f-web').value:(old?old.web:''));
+  let logoData=old?old.logoData:undefined;
+  if(window._tmpLogo!==undefined) logoData=window._tmpLogo||undefined;
+  const entry={id:id||uid(),nemo,ind:el('f-ind').value,qty:parseFloat(el('f-qty').value)||0,bp:parseFloat(el('f-bp').value)||0,cp:parseFloat(el('f-cp').value)||0,web,logoData};
+  window._tmpLogo=undefined;
+  if(id){
+    if(old && old.nemo !== nemo){
+      DIVS=DIVS.map(d=>d.nemo===old.nemo ? {...d, nemo} : d);
+    }
+    PORT=PORT.map(x=>x.id===id?entry:x);
+  } else {
+    PORT=[...PORT,entry];
+  }
+  save(); closeModal(); render();
+}
+function delPortfolio(id){
+  if(confirm('¿Eliminar este instrumento del portafolio?')){ PORT=PORT.filter(x=>x.id!==id); save(); render(); }
+}
+
+// ── DIVIDENDS ────────────────────────────────────────────────────────────────
+function renderDividends(){
+  const years=[...new Set([...DIVS,...COMMS].map(x=>x.yr))].sort();
+  const cy=new Date().getFullYear();
+  if(!years.includes(cy)) years.push(cy);
+  if(!years.includes(CUR_YR)) CUR_YR=years[years.length-1];
+
+  const fDivs=DIVS.filter(d=>d.yr===CUR_YR).sort((a,b)=>a.mo-b.mo||a.nemo.localeCompare(b.nemo));
+  const fComms=COMMS.filter(c=>c.yr===CUR_YR).sort((a,b)=>a.mo-b.mo);
+  const totD=fDivs.reduce((s,d)=>s+d.amt,0);
+  const totC=fComms.reduce((s,c)=>s+c.amt,0);
+  const nemos=[...new Set(PORT.map(p=>p.nemo))].sort();
+
+  const mMap={};fDivs.forEach(d=>{mMap[d.mo]=(mMap[d.mo]||0)+d.amt;});
+  const chartData=MOS.map((l,i)=>({lbl:l,amt:Math.round(mMap[i+1]||0)}));
+
+  const yrBtns=years.map(y=>`<button class="yr-btn${y===CUR_YR?' active':''}" onclick="switchYear(${y})">${y}</button>`).join('');
+
+  // Agrupa registros por mes (solo meses con datos, de enero a diciembre)
+  const monthsOf=arr=>[...new Set(arr.map(x=>x.mo))].sort((a,b)=>a-b);
+  const mActions=(editFn,delFn,id)=>`<div class="mcard-act">
+      <button class="mcard-btn" title="Editar" onclick="event.stopPropagation();${editFn}('${id}')">✏️</button>
+      <button class="mcard-btn mcard-del" title="Eliminar" onclick="event.stopPropagation();${delFn}('${id}')">🗑️</button>
+    </div>`;
+  const cardKeys=(fn,id)=>`role="button" tabindex="0" onclick="${fn}('${id}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();${fn}('${id}')}"`;
+
+  // ── Dividendos: una sección por mes con una mini tarjeta por pago
+  let divList='';
+  if(fDivs.length===0){
+    divList=`<div class="empty">Sin dividendos para ${CUR_YR}.<br><button class="btn btn-primary" style="margin-top:12px" onclick="newDiv()">+ Registrar primer dividendo</button></div>`;
+  } else {
+    divList='<div class="m-list">'+monthsOf(fDivs).map(mo=>{
+      const pagos=fDivs.filter(d=>d.mo===mo);
+      const tot=pagos.reduce((s,d)=>s+d.amt,0);
+      const cards=pagos.map(d=>{
+        const col=getNemoColor(d.nemo);
+        return `<div class="mcard" style="--mc:${col}" ${cardKeys('editDiv',d.id)}>
+          <div class="mcard-top">${nemoLogoHtml(d.nemo,26)}<span class="mcard-name" title="${esc(d.nemo)}">${esc(d.nemo)}</span></div>
+          <div class="mcard-bottom"><span class="mcard-amt">${$(d.amt,Number.isInteger(d.amt)?0:2)}</span>${mActions('editDiv','delDiv',d.id)}</div>
+        </div>`;
+      }).join('');
+      return `<div class="m-sec">
+        <div class="m-head"><span class="m-name">${MOF[mo-1]}</span><span class="m-line"></span><span class="m-total">${pagos.length} pago${pagos.length!==1?'s':''} · <b>${$(Math.round(tot))}</b></span></div>
+        <div class="m-cards">${cards}<div class="mcard mcard-add" role="button" tabindex="0" onclick="newDiv(${mo})" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();newDiv(${mo})}">＋ Agregar a ${MOF[mo-1]}</div></div>
+      </div>`;
+    }).join('')+'</div>';
+  }
+
+  // ── Comisiones: una sección por mes con su tarjeta de comisión
+  let commList='';
+  if(fComms.length===0){
+    commList=`<div class="empty">Sin comisiones para ${CUR_YR}.<br><button class="btn btn-primary" style="margin-top:12px" onclick="newComm()">+ Registrar comisión</button></div>`;
+  } else {
+    commList='<div class="m-list">'+monthsOf(fComms).map(mo=>{
+      const mDiv=fDivs.filter(d=>d.mo===mo).reduce((s,d)=>s+d.amt,0);
+      const cards=fComms.filter(x=>x.mo===mo).map(cm=>{
+        const cp=mDiv>0?cm.amt/mDiv*100:null;
+        const cpCol=cp!=null?(cp>20?'var(--red)':cp>10?'var(--gold)':'var(--green)'):'var(--muted)';
+        return `<div class="mcard" style="--mc:var(--red)" ${cardKeys('editComm',cm.id)}>
+          <div class="mcard-top"><span class="logo-fb" style="width:26px;height:26px;font-size:13px;background:rgba(239,68,68,.18);color:var(--red)">💸</span><span class="mcard-name">Custodia</span></div>
+          <div class="mcard-bottom"><span class="mcard-amt" style="color:var(--red)">${$(cm.amt,Number.isInteger(cm.amt)?0:2)}</span>${mActions('editComm','delComm',cm.id)}</div>
+          <div class="mcard-sub" style="color:${cpCol}">${cp!=null?pct(cp)+' del dividendo del mes':'sin dividendos ese mes'}</div>
+        </div>`;
+      }).join('');
+      return `<div class="m-sec">
+        <div class="m-head"><span class="m-name">${MOF[mo-1]}</span><span class="m-line"></span><span class="m-total">${mDiv>0?`dividendos del mes · <b>${$(Math.round(mDiv))}</b>`:'sin dividendos ese mes'}</span></div>
+        <div class="m-cards">${cards}</div>
+      </div>`;
+    }).join('')+'</div>';
+  }
+
+  el('page-dividends').innerHTML=`
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:9px">
+    <span style="font-size:18px;font-weight:700">Dividendos &amp; Comisiones</span>
+    <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+      <div class="yr-bar">${yrBtns}</div>
+      <button class="btn btn-primary" onclick="newDiv()">+ Dividendo</button>
+      <button class="btn btn-ghost" onclick="newComm()">+ Comisión</button>
+    </div>
+  </div>
+  <div class="mini-grid">
+    <div class="mini-card" style="border-top-color:var(--green)"><div class="mini-lbl">Dividendos ${CUR_YR}</div><div class="mini-val" style="color:var(--green)">${$(Math.round(totD))}</div></div>
+    <div class="mini-card" style="border-top-color:var(--red)"><div class="mini-lbl">Comisiones ${CUR_YR}</div><div class="mini-val" style="color:var(--red)">${$(Math.round(totC))}</div></div>
+    <div class="mini-card" style="border-top-color:var(--gold)"><div class="mini-lbl">Dividendo Neto</div><div class="mini-val" style="color:var(--gold)">${$(Math.round(totD-totC))}</div></div>
+  </div>
+  <div class="panel"><div class="panel-title">Flujo Mensual — ${CUR_YR}</div>${svgBarChart(chartData,'lbl','amt','#E8B84B',155)}</div>
+  <div class="tab-bar">
+    <button class="${CUR_DIVTAB==='divs'?'active':''}" onclick="switchDivTab('divs')">📋 Dividendos</button>
+    <button class="${CUR_DIVTAB==='comms'?'active':''}" onclick="switchDivTab('comms')">💸 Comisiones de Custodia</button>
+  </div>
+  <div class="tab-content">
+    ${CUR_DIVTAB==='divs'?divList:`
+      <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:flex-end">
+        <button class="btn btn-primary btn-sm" onclick="newComm()">+ Registrar Comisión</button>
+      </div>
+      ${commList}`}
+  </div>`;
+}
+
+function switchYear(y){ CUR_YR=y; renderDividends(); }
+function switchDivTab(t){ CUR_DIVTAB=t; renderDividends(); }
+
+function divModalHtml(d=null,presetMo=null){
+  const nemos=[...new Set(PORT.map(p=>p.nemo))].sort();
+  const curNemo=d?d.nemo:(nemos[0]||'');
+  const divId=d?d.id:'';
+  const selMo=d?d.mo:(presetMo||new Date().getMonth()+1);
+  const moSel=MOF.map((m,i)=>`<option value="${i+1}"${selMo===i+1?' selected':''}>${m}</option>`).join('');
+  const saveFn=divId?`saveDivById('${divId}')`:'saveDiv()';
+  const nemoField=nemos.length>0
+    ?`<select id="f-nemo" style="width:100%;background:var(--el);border:1px solid var(--border);border-radius:9px;padding:9px 12px;color:var(--text);font-size:14px;outline:none;font-family:inherit" onchange="toggleNuevoNemo(this)">
+        ${nemos.map(n=>`<option value="${esc(n)}"${n===curNemo?' selected':''}>${esc(n)}</option>`).join('')}
+        <option value="__nuevo__">&#x2795; Agregar nuevo instrumento...</option>
+      </select>
+      <div id="nuevo-nemo-wrap" style="display:none;margin-top:7px">
+        <input id="f-nemo-nuevo" placeholder="Nombre del nuevo instrumento (ej: ENELAM)" style="width:100%;background:var(--el);border:1px solid var(--gold);border-radius:9px;padding:9px 12px;color:var(--text);font-size:14px;outline:none;font-family:inherit"/>
+        <div style="color:var(--muted);font-size:10px;margin-top:4px">Se agregara automaticamente al Portafolio para que completes sus datos despues.</div>
+      </div>`
+    :`<input id="f-nemo" value="${esc(curNemo)}" placeholder="Ej: CHILE" style="width:100%;background:var(--el);border:1px solid var(--border);border-radius:9px;padding:9px 12px;color:var(--text);font-size:14px;outline:none;font-family:inherit"/>`;
+  return `
+  <div class="field"><label>Instrumento</label>${nemoField}</div>
+  <div class="two-fields">
+    <div class="field"><label>Mes</label><select id="f-mo">${moSel}</select></div>
+    <div class="field"><label>Año</label><input id="f-yr" type="number" value="${d?d.yr:CUR_YR}"/></div>
+  </div>
+  <div class="field"><label>Monto Recibido (CLP)</label><input id="f-amt" type="number" value="${d?d.amt:''}" placeholder="0"/></div>
+  <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:6px">
+    <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="${saveFn}">Guardar Dividendo</button>
+  </div>`;
+}
+
+function toggleNuevoNemo(sel){
+  const wrap=document.getElementById('nuevo-nemo-wrap');
+  if(!wrap) return;
+  if(sel.value==='__nuevo__'){
+    wrap.style.display='block';
+    const inp=document.getElementById('f-nemo-nuevo');
+    if(inp) inp.focus();
+  } else {
+    wrap.style.display='none';
+  }
+}
+
+function commModalHtml(c=null){
+  const commId=c?c.id:'';
+  const saveFn=commId?`saveCommById('${commId}')`:'saveComm()';
+  const moSel=MOF.map((m,i)=>`<option value="${i+1}"${c&&c.mo===i+1?' selected':(!c&&new Date().getMonth()===i?' selected':'')}>${m}</option>`).join('');
+  return `<div class="field"><label>Mes</label><select id="f-mo">${moSel}</select></div>
+  <div class="field"><label>Monto Comisión (CLP)</label><input id="f-amt" type="number" value="${c?c.amt:''}" placeholder="0"/></div>
+  <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:6px">
+    <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="${saveFn}">Guardar Comisión</button>
+  </div>`;
+}
+
+function newDiv(mo){ openModal('Registrar Dividendo', divModalHtml(null,typeof mo==='number'?mo:null), 480); }
+function editDiv(id){ const d=DIVS.find(x=>x.id===id); if(d) openModal('Editar Dividendo', divModalHtml(d), 480); }
+function saveDivById(id){ saveDiv(id); }  // alias usado por el modal de edición
+function saveDiv(id){
+  const selEl=el('f-nemo');
+  let nemo='';
+  if(selEl.tagName==='SELECT'&&selEl.value==='__nuevo__'){
+    nemo=(el('f-nemo-nuevo')?.value||'').toUpperCase().trim();
+    if(!nemo){alert('Escribe el nombre del nuevo instrumento.');return;}
+    // Agregar al portafolio si no existe
+    if(!PORT.find(p=>p.nemo===nemo)){
+      PORT=[...PORT,{id:uid(),nemo,ind:'Otro',qty:0,bp:0,cp:0}];
+    }
+  } else {
+    nemo=(selEl.value||'').trim();
+  }
+  const amt=parseFloat(el('f-amt').value)||0;
+  if(!nemo||!amt){alert('Completa instrumento y monto.');return;}
+  const entry={id:id||uid(),nemo,yr:parseInt(el('f-yr').value)||CUR_YR,mo:parseInt(el('f-mo').value),amt};
+  if(id) DIVS=DIVS.map(x=>x.id===id?entry:x); else DIVS=[...DIVS,entry];
+  save(); closeModal(); render();
+}
+function delDiv(id){ if(confirm('¿Eliminar este dividendo?')){ DIVS=DIVS.filter(x=>x.id!==id); save(); render(); } }
+
+function newComm(){ openModal('Registrar Comisión de Custodia', commModalHtml(null), 420); }
+function editComm(id){ const c=COMMS.find(x=>x.id===id); if(c) openModal('Editar Comisión', commModalHtml(c), 420); }
+function saveCommById(id){ saveComm(id); }
+function saveComm(id){
+  const mo=parseInt(el('f-mo').value), amt=parseFloat(el('f-amt').value)||0;
+  if(!amt){ alert('Ingresa el monto de la comisión.'); return; }
+  // if editing, remove any duplicate for same month (excluding current record)
+  if(id){
+    COMMS=COMMS.map(x=>x.id===id?{...x,mo,amt}:x);
+  } else {
+    const ex=COMMS.find(c=>c.yr===CUR_YR&&c.mo===mo);
+    if(ex){ if(!confirm('Ya hay una comisión para ese mes. ¿Reemplazar?')) return; COMMS=COMMS.filter(c=>c.id!==ex.id); }
+    COMMS=[...COMMS,{id:uid(),yr:CUR_YR,mo,amt}];
+  }
+  save(); closeModal(); render();
+}
+function delComm(id){ if(confirm('¿Eliminar esta comisión?')){ COMMS=COMMS.filter(x=>x.id!==id); save(); render(); } }
+
+// ── PROJECTION ───────────────────────────────────────────────────────────────
+function calcProj(){
+  const rows=[]; let cap=PROJ.init, cumD=0, effRate=PROJ.rate;
+  for(let y=0;y<=PROJ.yrs;y++){
+    const anual=cap*(effRate/100);
+    rows.push({año:y===0?'Inicio':`Año ${y}`,capital:Math.round(cap),dividendo:Math.round(anual),acumulado:Math.round(cumD)});
+    cumD+=anual; if(PROJ.reinv) cap+=anual; effRate=Math.min(effRate+PROJ.growth*0.01,99);
+  }
+  return rows;
+}
+
+function renderProjection(){
+  const totalInv=PORT.reduce((s,p)=>s+p.qty*p.bp,0);
+  const totD=DIVS.reduce((s,d)=>s+d.amt,0);
+  // Autocompletar los parámetros solo la PRIMERA vez que se visita esta pestaña,
+  // para no pisar valores que el usuario haya elegido a propósito (ej: tasa=5% o capital=$0)
+  if(!PROJ._auto){
+    PROJ.init = Math.round(totalInv) || 1000000;
+    if(totalInv>0) PROJ.rate = Math.round(totD/totalInv*1000)/10 || 5;
+    PROJ._auto = true;
+  }
+
+  const data=calcProj();
+  const final=data[data.length-1];
+  const mult=PROJ.init>0?(final.capital+final.acumulado)/PROJ.init:1;
+  const barData=data.slice(1).map(d=>({lbl:d.año.replace('Año ',''),amt:d.dividendo}));
+
+  const chkCol=PROJ.reinv?'var(--gold)':'var(--border)';
+  const chkBg=PROJ.reinv?'var(--gold)':'transparent';
+  const lblCol=PROJ.reinv?'var(--gold)':'var(--muted)';
+
+  el('page-projection').innerHTML=`
+  <div style="font-size:18px;font-weight:700;margin-bottom:16px">Proyección de Crecimiento</div>
+  <div class="proj-wrap">
+    <div class="proj-params">
+      <div class="proj-title">Parámetros</div>
+      <div class="field"><label>Capital Inicial (CLP)</label><input id="pr-init" type="number" value="${PROJ.init}" onchange="updateProj()" onblur="updateProj()"/></div>
+      <div class="field"><label>Tasa Dividendo Anual: <b id="lbl-rate">${PROJ.rate}%</b></label>
+        <input type="range" id="pr-rate" min="0.5" max="30" step="0.5" value="${PROJ.rate}" oninput="updateProj()" style="accent-color:var(--gold)"/>
+        <div class="range-row"><span>0.5%</span><span>30%</span></div>
+      </div>
+      <div class="field"><label>Crecimiento del Dividendo: <b id="lbl-growth">${PROJ.growth}%</b> anual</label>
+        <input type="range" id="pr-growth" min="0" max="15" step="0.5" value="${PROJ.growth}" oninput="updateProj()" style="accent-color:var(--blue)"/>
+        <div class="range-row"><span>0%</span><span>15%</span></div>
+      </div>
+      <div class="field"><label>Horizonte: <b id="lbl-yrs">${PROJ.yrs} años</b></label>
+        <input type="range" id="pr-yrs" min="1" max="40" value="${PROJ.yrs}" oninput="updateProj()" style="accent-color:var(--green)"/>
+        <div class="range-row"><span>1</span><span>40</span></div>
+      </div>
+      <div class="checkbox-row" id="reinv-row" style="border-color:${chkCol}" onclick="toggleReinv()">
+        <div class="checkbox-box" id="chk-box" style="border-color:${chkCol};background:${chkBg}">${PROJ.reinv?'✓':''}</div>
+        <span class="checkbox-lbl" id="chk-lbl" style="color:${lblCol}">Reinvertir dividendos</span>
+      </div>
+      <div class="proj-summary">
+        <div style="color:var(--muted);font-size:9px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px" id="proj-sum-title">En ${PROJ.yrs} años</div>
+        <div class="proj-sum-grid" id="proj-sum-grid">
+          <div><div class="proj-sum-lbl">Divs Anuales</div><div class="proj-sum-val" style="color:var(--gold)">${$(Math.round(final.dividendo))}</div></div>
+          <div><div class="proj-sum-lbl">Divs Acumulados</div><div class="proj-sum-val" style="color:var(--green)">${$(Math.round(final.acumulado))}</div></div>
+          <div><div class="proj-sum-lbl">Capital Final</div><div class="proj-sum-val" style="color:var(--blue)">${$(Math.round(final.capital))}</div></div>
+          <div><div class="proj-sum-lbl">Multiplicador</div><div class="proj-sum-val">${mult.toFixed(1)}x</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div style="font-size:13px;font-weight:700;margin-bottom:4px">Evolución del Patrimonio Dividendero</div>
+      <div style="color:var(--muted);font-size:11px;margin-bottom:12px">Capital${PROJ.reinv?' con reinversión':''} + dividendos acumulados</div>
+      <div id="proj-area-chart">${svgArea(data,['capital','acumulado'],['#3B82F6','#E8B84B'],200)}</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Capital</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--gold)"></div>Divs Acumulados</div>
+      </div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:9px">Dividendo Anual Esperado</div>
+      <div id="proj-bar-chart">${svgBarChart(barData,'lbl','amt','#E8B84B',130)}</div>
+    </div>
+  </div>`;
+}
+
+function updateProj(){
+  // Leer valores actuales (los inputs siguen en el DOM)
+  const initEl=el('pr-init'), rateEl=el('pr-rate'), growthEl=el('pr-growth'), yrsEl=el('pr-yrs');
+  if(!initEl) return; // panel no renderizado todavía
+  PROJ.init  = parseFloat(initEl.value)||0;
+  PROJ.rate  = parseFloat(rateEl.value)||1;
+  PROJ.growth= parseFloat(growthEl.value)||0;
+  PROJ.yrs   = parseInt(yrsEl.value)||10;
+
+  const data  = calcProj();
+  const final = data[data.length-1];
+  const mult  = PROJ.init>0?(final.capital+final.acumulado)/PROJ.init:1;
+  const barData = data.slice(1).map(d=>({lbl:d.año.replace('Año ',''),amt:d.dividendo}));
+
+  // Actualizar solo labels
+  const lblRate=el('lbl-rate'), lblGrowth=el('lbl-growth'), lblYrs=el('lbl-yrs');
+  if(lblRate)   lblRate.textContent   = PROJ.rate+'%';
+  if(lblGrowth) lblGrowth.textContent = PROJ.growth+'%';
+  if(lblYrs)    lblYrs.textContent    = PROJ.yrs+' años';
+
+  // Actualizar resumen
+  const sg=el('proj-sum-grid');
+  if(sg) sg.innerHTML=`
+    <div><div class="proj-sum-lbl">Divs Anuales</div><div class="proj-sum-val" style="color:var(--gold)">${$(Math.round(final.dividendo))}</div></div>
+    <div><div class="proj-sum-lbl">Divs Acumulados</div><div class="proj-sum-val" style="color:var(--green)">${$(Math.round(final.acumulado))}</div></div>
+    <div><div class="proj-sum-lbl">Capital Final</div><div class="proj-sum-val" style="color:var(--blue)">${$(Math.round(final.capital))}</div></div>
+    <div><div class="proj-sum-lbl">Multiplicador</div><div class="proj-sum-val">${mult.toFixed(1)}x</div></div>`;
+  // update "En X años" label
+  const sumTitle=el('proj-sum-title');
+  if(sumTitle) sumTitle.textContent=`En ${PROJ.yrs} años`;
+
+  // Actualizar gráficos sin tocar los inputs
+  const areaWrap=el('proj-area-chart');
+  const barWrap =el('proj-bar-chart');
+  if(areaWrap) areaWrap.innerHTML=svgArea(data,['capital','acumulado'],['#3B82F6','#E8B84B'],200);
+  if(barWrap)  barWrap.innerHTML=svgBarChart(barData,'lbl','amt','#E8B84B',130);
+}
+
+function editTotalInvertido(){
+  // Abre modal para editar los precios actuales del portafolio (que determinan el total invertido)
+  const totalInv=PORT.reduce((s,p)=>s+p.qty*p.bp,0);
+  const rows=PORT.map((p)=>`
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+      <div style="width:8px;height:8px;border-radius:2px;background:${getNemoColor(p.nemo)};flex-shrink:0"></div>
+      <span style="font-family:var(--mono);font-weight:700;color:var(--text);min-width:120px;font-size:12px">${esc(p.nemo)}</span>
+      <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:7px">
+        <div><div style="color:var(--muted);font-size:9px;font-family:var(--mono);text-transform:uppercase;margin-bottom:3px">Acciones</div>
+          <input type="number" value="${p.qty}" onchange="updatePortField('${p.id}','qty',this.value)" style="width:100%;background:var(--el);border:1px solid var(--border);border-radius:7px;padding:6px 9px;color:var(--text);font-size:12px;outline:none;font-family:inherit"/></div>
+        <div><div style="color:var(--muted);font-size:9px;font-family:var(--mono);text-transform:uppercase;margin-bottom:3px">P. Compra</div>
+          <input type="number" value="${p.bp}" onchange="updatePortField('${p.id}','bp',this.value)" style="width:100%;background:var(--el);border:1px solid var(--border);border-radius:7px;padding:6px 9px;color:var(--text);font-size:12px;outline:none;font-family:inherit"/></div>
+      </div>
+    </div>`).join('');
+  openModal('✏️ Editar Total Invertido',`
+    <div style="background:var(--el);border-radius:9px;padding:9px 13px;margin-bottom:14px;color:var(--muted);font-size:11px;border-left:3px solid var(--gold)">
+      Modifica las acciones o precio de compra de cada instrumento. El total se recalcula automáticamente.
+    </div>
+    ${rows}
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+      <span style="color:var(--muted);font-size:11px">Total: <b id="inv-total-preview" style="color:var(--gold);font-family:var(--mono)">${$(totalInv)}</b></span>
+      <button class="btn btn-primary" onclick="closeModal();render()">Listo</button>
+    </div>`,560);
+}
+
+function updatePortField(id, field, val){
+  PORT=PORT.map(p=>p.id===id?{...p,[field]:parseFloat(val)||0}:p);
+  save();
+  const total=PORT.reduce((s,p)=>s+p.qty*p.bp,0);
+  const prev=el('inv-total-preview');
+  if(prev) prev.textContent=$(total);
+}
+
+// ── GRÁFICO COMPARATIVO ENTRE AÑOS ───────────────────────────────────────────
+function svgGroupedBar(yearlyData, years, h=220){
+  // yearlyData: { yr: [12 valores mensuales] }
+  // years: array de años ordenados
+  const W=580, H=h, pL=54, pB=36, pT=12, pR=8;
+  const cW=W-pL-pR, cH=H-pB-pT;
+  const n=12; // meses
+  const nY=years.length;
+  const gap=cW/n;
+  const bW=Math.min(22, (gap*0.85)/nY);
+  const grpW=bW*nY;
+  const YRclr=['#E8B84B','#10B981','#3B82F6','#A855F7','#F97316','#06B6D4'];
+
+  // max value
+  let maxV=1;
+  years.forEach(yr=>{ yearlyData[yr].forEach(v=>{ if(v>maxV) maxV=v; }); });
+
+  const fmtY=v=>v>=1e6?`${(v/1e6).toFixed(1)}M`:v>=1000?`${Math.round(v/1000)}K`:`${Math.round(v)}`;
+
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;overflow:visible">`;
+
+  // grid lines
+  for(let i=0;i<=4;i++){
+    const y=pT+cH*(1-i/4);
+    s+=`<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#1C2E52" stroke-width="1"/>`;
+    s+=`<text x="${pL-6}" y="${y+4}" text-anchor="end" fill="#6A8AAE" font-size="9" font-family="var(--mono)">${fmtY(maxV*i/4)}</text>`;
+  }
+
+  // bars
+  MOS.forEach((mes,mi)=>{
+    const grpX = pL + gap*mi + (gap-grpW)/2;
+    years.forEach((yr,yi)=>{
+      const v = yearlyData[yr][mi]||0;
+      const bh = Math.max(v>0?2:0, (v/maxV)*cH);
+      const bx = grpX + yi*bW;
+      const by = pT+cH-bh;
+      const col = YRclr[yi%YRclr.length];
+      const tid = regTip(`${mes} ${yr}`, [{val:$(Math.round(v)), color:col, name:`Año ${yr}`}]);
+      s+=`<rect x="${bx.toFixed(1)}" y="${pT}" width="${bW.toFixed(1)}" height="${cH}" fill="transparent" data-tid="${tid}" style="cursor:default"/>`;
+      s+=`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(bW-1).toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" rx="2" opacity="${v>0?1:0}" pointer-events="none"/>`;
+    });
+    // etiqueta mes
+    s+=`<text x="${(pL+gap*mi+gap/2).toFixed(1)}" y="${H-pB+14}" text-anchor="middle" fill="#6A8AAE" font-size="9" font-family="var(--mono)" pointer-events="none">${mes}</text>`;
+  });
+
+  s+=`</svg>`;
+  return s;
+}
+
+function buildComparisonPanel(){
+  const allYears=[...new Set(DIVS.map(d=>d.yr))].sort();
+  if(allYears.length<2) return `
+    <div class="panel">
+      <div class="panel-title">Comparación entre Años</div>
+      <div class="empty" style="padding:28px 0;font-size:13px">Registra dividendos en al menos dos años para ver la comparación.</div>
+    </div>`;
+
+  const YRclr=['#E8B84B','#10B981','#3B82F6','#A855F7','#F97316','#06B6D4'];
+
+  // Leer selección actual (persiste en window para que re-renderizar no la resetee)
+  const maxShow = window._compYrFilter || 3;
+  // Aplicar filtro: tomar los últimos N años
+  const years = allYears.slice(-maxShow);
+
+  const data=buildYearlyData(years);
+  const totals=years.map(yr=>({yr,total:DIVS.filter(d=>d.yr===yr).reduce((s,d)=>s+d.amt,0)}));
+  const maxTot=Math.max(...totals.map(t=>t.total),1);
+
+  const growthRows=totals.map((t,i)=>{
+    if(i===0) return '';
+    const prev=totals[i-1].total, diff=t.total-prev;
+    const gpct=prev>0?diff/prev*100:0;
+    const col=diff>=0?'var(--green)':'var(--red)', arr=diff>=0?'▲':'▼';
+    return `<tr>
+      <td style="font-family:var(--mono);color:var(--muted);padding:7px 8px">${totals[i-1].yr} → ${t.yr}</td>
+      <td style="font-family:var(--mono);text-align:right;color:${col};font-weight:700;padding:7px 8px">${arr} ${diff>=0?'+':''}${$(Math.round(diff))}</td>
+      <td style="font-family:var(--mono);text-align:right;color:${col};font-weight:700;padding:7px 8px">${arr} ${gpct>=0?'+':''}${pct(gpct)}</td>
+    </tr>`;
+  }).join('');
+
+  const legend=years.map((yr,i)=>`
+    <div style="display:flex;align-items:center;gap:5px">
+      <div style="width:10px;height:10px;border-radius:2px;background:${YRclr[i%YRclr.length]}"></div>
+      <span style="font-size:11px;color:var(--muted);font-family:var(--mono)">${yr}</span>
+    </div>`).join('');
+
+  const totalBars=totals.map((t,i)=>`
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+        <span style="font-size:11px;font-family:var(--mono);font-weight:700;color:${YRclr[i%YRclr.length]}">${t.yr}</span>
+        <span style="font-size:12px;font-family:var(--mono);font-weight:700;color:var(--text)">${$(Math.round(t.total))}</span>
+      </div>
+      <div style="background:var(--border);border-radius:4px;height:8px;overflow:hidden">
+        <div style="background:${YRclr[i%YRclr.length]};height:100%;width:${Math.round(t.total/maxTot*100)}%;border-radius:4px;transition:width .4s"></div>
+      </div>
+    </div>`).join('');
+
+  // Botones selector — solo mostrar opciones que tengan suficientes años
+  const opts=[[3,'Últimos 3'],[5,'Últimos 5']].filter(([n])=>allYears.length>=n||n===3);
+  const selectorBtns=opts.map(([n,lbl])=>`
+    <button onclick="setCompFilter(${n})" style="
+      background:${maxShow===n?'var(--gold)':'var(--el)'};
+      color:${maxShow===n?'#06091A':'var(--muted)'};
+      border:1px solid ${maxShow===n?'var(--gold)':'var(--border)'};
+      border-radius:7px;padding:5px 12px;cursor:pointer;
+      font-size:11px;font-weight:700;font-family:var(--mono);transition:all .15s"
+    >${lbl}</button>`).join('');
+
+  return `
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+      <div class="panel-title" style="margin-bottom:0">Comparación entre Años</div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:4px">${selectorBtns}</div>
+        <div style="display:flex;gap:8px">${legend}</div>
+      </div>
+    </div>
+
+    ${allYears.length<maxShow?`<div style="background:var(--el);border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:11px;color:var(--muted)">
+      Solo hay datos de ${allYears.length} año${allYears.length!==1?'s':''} — mostrando todos los disponibles.
+    </div>`:''}
+
+    ${svgGroupedBar(data, years, 220)}
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px">
+      <div>
+        <div style="color:var(--muted);font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px">Total por Año</div>
+        ${totalBars}
+      </div>
+      <div>
+        <div style="color:var(--muted);font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px">Crecimiento Año a Año</div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px">
+          <thead><tr>
+            <th style="text-align:left;padding:6px 8px;background:var(--el);color:var(--muted);font-size:9px;font-family:var(--mono);text-transform:uppercase">Período</th>
+            <th style="text-align:right;padding:6px 8px;background:var(--el);color:var(--muted);font-size:9px;font-family:var(--mono);text-transform:uppercase">Diferencia</th>
+            <th style="text-align:right;padding:6px 8px;background:var(--el);color:var(--muted);font-size:9px;font-family:var(--mono);text-transform:uppercase">Variación</th>
+          </tr></thead>
+          <tbody>${growthRows}</tbody>
+        </table>
+      </div>
+    </div>
+  </div>`;
+}
+
+function shiftChart(dir){
+  const yrMap={};
+  DIVS.forEach(d=>{ yrMap[d.yr]=(yrMap[d.yr]||0)+d.amt; });
+  const totalYrs=Object.keys(yrMap).length;
+  const WINDOW=10;
+  const cur=window._chartOffset||0;
+  window._chartOffset=Math.max(0, Math.min(cur+dir, Math.max(0,totalYrs-WINDOW)));
+  renderDashboard();
+}
+
+function setCompFilter(n){
+  window._compYrFilter=n;
+  renderDashboard();
+}
+
+// ── CRECIMIENTO DEL DIVIDENDO POR INSTRUMENTO (tarjetas → detalle) ──────────
+const G_PAY_WIN=24, G_YR_WIN=10;
+
+function growthData(nemo){
+  const curYr=new Date().getFullYear();
+  const pagos=DIVS.filter(d=>d.nemo===nemo);
+  const byP={}, byY={}, nY={};
+  pagos.forEach(d=>{
+    const k=`${d.yr}-${String(d.mo).padStart(2,'0')}`;
+    byP[k]=(byP[k]||0)+d.amt;
+    byY[d.yr]=(byY[d.yr]||0)+d.amt;
+    nY[d.yr]=(nY[d.yr]||0)+1;
+  });
+  const periods=Object.entries(byP).sort(([a],[b])=>a.localeCompare(b)).map(([k,v],i,arr)=>{
+    const[yr,mo]=k.split('-').map(Number);
+    const prev=i>0?arr[i-1][1]:null;
+    return{lbl:`${MOS[mo-1]}'${String(yr).slice(2)}`,full:`${MOF[mo-1]} ${yr}`,v,chg:(prev!=null&&prev>0)?(v-prev)/prev*100:null};
+  });
+  const years=Object.keys(byY).map(Number).sort((a,b)=>a-b).map(yr=>{
+    const prev=byY[yr-1];
+    return{yr,total:byY[yr],n:nY[yr],chg:(prev!=null&&prev>0)?(byY[yr]-prev)/prev*100:null,partial:yr===curYr};
+  });
+  return{periods,years,total:pagos.reduce((s,d)=>s+d.amt,0),count:pagos.length};
+}
+
+function growthOffset(total,win){
+  const max=Math.max(0,total-win);
+  return window._growthOff===undefined?max:Math.min(window._growthOff,max);
+}
+
+function growthEmpty(msg){
+  return `<div class="empty" style="padding:28px 0;font-size:12px">${msg}</div>`;
+}
+
+// Línea: evolución de cada pago en el tiempo
+function svgPayLine(pts,color,h=220){
+  const n=pts.length;
+  if(!n) return growthEmpty('Sin pagos para mostrar.');
+  const maxV=Math.max(...pts.map(p=>p.v),1);
+  const W=560,H=h,pL=54,pB=28,pT=12,pR=16,cW=W-pL-pR,cH=H-pB-pT;
+  const xP=i=>n===1?pL+cW/2:pL+(i/(n-1))*cW;
+  const yP=v=>pT+cH-(v/maxV)*cH;
+  const fmtY=v=>v>=1e6?`${(v/1e6).toFixed(1)}M`:v>=1000?`${Math.round(v/1000)}K`:`${Math.round(v)}`;
+  const gid='gg'+(++_tipKey);
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;overflow:visible"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity="0.32"/><stop offset="100%" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>`;
+  for(let i=0;i<=4;i++){
+    const y=pT+cH*(1-i/4);
+    s+=`<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#1C2E52" stroke-width="1"/><text x="${pL-6}" y="${y+4}" text-anchor="end" fill="#6A8AAE" font-size="9" font-family="var(--mono)">${fmtY(maxV*i/4)}</text>`;
+  }
+  const step=Math.max(1,Math.floor(n/8));
+  pts.forEach((p,i)=>{ if(i%step===0||i===n-1) s+=`<text x="${xP(i).toFixed(1)}" y="${H-pB+14}" text-anchor="middle" fill="#6A8AAE" font-size="9" font-family="var(--mono)">${esc(p.lbl)}</text>`; });
+  if(n>1){
+    const line=pts.map((p,i)=>`${xP(i).toFixed(1)},${yP(p.v).toFixed(1)}`);
+    s+=`<path d="M${xP(0).toFixed(1)},${pT+cH} L${line.join(' L')} L${xP(n-1).toFixed(1)},${pT+cH} Z" fill="url(#${gid})" pointer-events="none"/>`;
+    s+=`<path d="M${line.join(' L')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`;
+  }
+  pts.forEach((p,i)=>{
+    const rows=[{val:$(Math.round(p.v)),color}];
+    if(p.chg!=null) rows.push({val:`${p.chg>=0?'+':''}${pct(p.chg)}`,color:p.chg>=0?'#10B981':'#EF4444',name:'vs pago anterior'});
+    const tid=regTip(p.full,rows);
+    s+=`<circle cx="${xP(i).toFixed(1)}" cy="${yP(p.v).toFixed(1)}" r="4" fill="${color}" stroke="#06091A" stroke-width="1.5" pointer-events="none"/>`;
+    s+=`<circle cx="${xP(i).toFixed(1)}" cy="${yP(p.v).toFixed(1)}" r="13" fill="transparent" data-tid="${tid}" style="cursor:pointer" onmouseenter="this.previousSibling.setAttribute('r','6.5')" onmouseleave="this.previousSibling.setAttribute('r','4')"/>`;
+  });
+  return s+'</svg>';
+}
+
+// Barras: total recibido por año (el año en curso se ve más tenue porque es parcial)
+function svgYearBars(rows,color,h=220,fit=null){
+  const n=rows.length;
+  if(!n) return growthEmpty('Sin años para mostrar.');
+  const tVals=fit?rows.map(r=>fit.at(r.yr)).filter(v=>isFinite(v)):[];
+  const maxV=Math.max(...rows.map(r=>r.total),...tVals,1);
+  const W=560,H=h,pL=54,pB=28,pT=18,pR=10,cW=W-pL-pR,cH=H-pB-pT;
+  const gap=cW/n, bW=Math.min(54,Math.max(10,gap*0.6));
+  const fmtY=v=>v>=1e6?`${(v/1e6).toFixed(1)}M`:v>=1000?`${Math.round(v/1000)}K`:`${Math.round(v)}`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;overflow:visible">`;
+  for(let i=0;i<=4;i++){
+    const y=pT+cH*(1-i/4);
+    s+=`<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#1C2E52" stroke-width="1"/><text x="${pL-6}" y="${y+4}" text-anchor="end" fill="#6A8AAE" font-size="9" font-family="var(--mono)">${fmtY(maxV*i/4)}</text>`;
+  }
+  rows.forEach((r,i)=>{
+    const bh=Math.max(2,(r.total/maxV)*cH), bx=pL+gap*i+(gap-bW)/2, by=pT+cH-bh;
+    const tr=[{val:$(Math.round(r.total)),color},{val:`${r.n} pago${r.n!==1?'s':''}`,color:'#6A8AAE'}];
+    if(r.chg!=null) tr.push({val:`${r.chg>=0?'+':''}${pct(r.chg)}`,color:r.chg>=0?'#10B981':'#EF4444',name:'vs año anterior'});
+    if(r.partial) tr.push({val:'Año en curso',color:'#E8B84B'});
+    const tid=regTip(String(r.yr),tr);
+    s+=`<rect x="${(pL+gap*i).toFixed(1)}" y="${pT}" width="${gap.toFixed(1)}" height="${cH}" fill="transparent" data-tid="${tid}" style="cursor:default"/>`;
+    s+=`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bW.toFixed(1)}" height="${bh.toFixed(1)}" fill="${color}" opacity="${r.partial?0.5:0.95}" rx="4" pointer-events="none"/>`;
+    s+=`<text x="${(bx+bW/2).toFixed(1)}" y="${(by-5).toFixed(1)}" text-anchor="middle" fill="#E8EDF5" font-size="9" font-family="var(--mono)" font-weight="700" pointer-events="none">${fmtY(r.total)}</text>`;
+    s+=`<text x="${(bx+bW/2).toFixed(1)}" y="${H-pB+14}" text-anchor="middle" fill="#6A8AAE" font-size="9" font-family="var(--mono)" pointer-events="none">${r.yr}</text>`;
+  });
+  if(fit&&n>=2){
+    const xs=rows.map((_,i)=>pL+gap*i+gap/2), ys=rows.map(r=>pT+cH-(fit.at(r.yr)/maxV)*cH);
+    s+=svgTrendLine(xs,ys,fit,{x:pL,y:pT,w:cW,h:cH});
+  }
+  return s+'</svg>';
+}
+
+function buildGrowthInner(){
+  const sel=window._growthNemo;
+  if(sel&&!DIVS.some(d=>d.nemo===sel)) window._growthNemo=null; // ya no tiene dividendos (borrado/renombrado)
+  return window._growthNemo?buildGrowthDetail(window._growthNemo):buildGrowthGrid();
+}
+
+function buildGrowthGrid(){
+  const stats={};
+  DIVS.forEach(d=>{ const s=stats[d.nemo]||(stats[d.nemo]={total:0,n:0}); s.total+=d.amt; s.n++; });
+  const list=Object.keys(stats).sort((a,b)=>stats[b].total-stats[a].total);
+  window._growthList=list;
+  const sinDivs=PORT.filter(p=>!stats[p.nemo]).length;
+
+  const head=`<div class="panel-title" style="margin-bottom:4px">Crecimiento del Dividendo por Instrumento</div>
+    <div style="color:var(--muted);font-size:11px;margin-bottom:14px">Elige una acción para ver cómo ha evolucionado el dividendo que te paga.</div>`;
+  if(!list.length) return head+growthEmpty('Aún no has registrado dividendos. Cuando agregues el primero, cada acción aparecerá aquí como una tarjeta.');
+
+  const cards=list.map((nemo,i)=>{
+    const p=PORT.find(x=>x.nemo===nemo), s=stats[nemo], col=getNemoColor(nemo);
+    return `<div class="gcard" style="--gc:${col}" role="button" tabindex="0" onclick="openGrowthIdx(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openGrowthIdx(${i})}">
+      ${nemoLogoHtml(nemo,52)}
+      <div class="gcard-name">${esc(nemo)}</div>
+      ${p?`<span class="tag" style="background:${col}22;color:${col};border-color:${col}33">${esc(p.ind)}</span>`:''}
+      <div class="gcard-meta">${s.n} pago${s.n!==1?'s':''} · ${$(Math.round(s.total))}</div>
+      <div class="gcard-go">Ver evolución →</div>
+    </div>`;
+  }).join('');
+  const note=sinDivs>0?`<div style="color:var(--dim);font-size:10px;margin-top:12px;font-family:var(--mono)">${sinDivs} instrumento${sinDivs!==1?'s':''} del portafolio aún no tiene${sinDivs!==1?'n':''} dividendos registrados.</div>`:'';
+  return head+`<div class="g-grid">${cards}</div>`+note;
+}
+
+function buildGrowthDetail(nemo){
+  const g=growthData(nemo);
+  const p=PORT.find(x=>x.nemo===nemo);
+  const col=getNemoColor(nemo);
+  const mode=window._growthMode==='year'?'year':'pay';
+  const WIN=mode==='pay'?G_PAY_WIN:G_YR_WIN;
+  const arr=mode==='pay'?g.periods:g.years;
+  const off=growthOffset(arr.length,WIN);
+  const vis=arr.slice(off,off+WIN);
+  const canL=off>0, canR=off+WIN<arr.length;
+  const range=vis.length?(mode==='pay'?`${vis[0].lbl} – ${vis[vis.length-1].lbl}`:`${vis[0].yr} – ${vis[vis.length-1].yr}`):'';
+  const first=g.periods[0], last=g.periods[g.periods.length-1];
+  const fit=mode==='year'?trendFit(g.years.map(y=>({yr:y.yr,total:y.total,partial:y.partial}))):null;
+  const lc=last.chg;
+  const lcCol=lc==null?'var(--muted)':lc>=0?'var(--green)':'var(--red)';
+  const kpis=[
+    {l:'Total recibido',v:$(Math.round(g.total)),sub:`desde ${first.full}`,c:'var(--green)'},
+    {l:'Pagos registrados',v:String(g.count),sub:`en ${g.years.length} año${g.years.length!==1?'s':''}`,c:'var(--blue)'},
+    {l:'Último pago',v:$(Math.round(last.v)),sub:last.full,c:'var(--gold)'},
+    {l:'Vs. pago anterior',v:lc==null?'—':`${lc>=0?'▲':'▼'} ${pct(Math.abs(lc))}`,sub:lc==null?'se necesitan 2 pagos':'último pago respecto al anterior',c:lcCol}
+  ].map(k=>`<div class="mini-card" style="border-top-color:${k.c}"><div class="mini-lbl">${k.l}</div><div class="mini-val" style="color:${k.c};font-size:17px">${k.v}</div><div style="color:var(--dim);font-size:10px;margin-top:3px">${k.sub}</div></div>`).join('');
+
+  const arrows=arr.length>WIN?`<div style="display:flex;align-items:center;gap:6px">
+      <button class="g-arrow" onclick="shiftGrowth(-1)" ${canL?'':'disabled'}>‹</button>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted);min-width:96px;text-align:center">${range}</span>
+      <button class="g-arrow" onclick="shiftGrowth(1)" ${canR?'':'disabled'}>›</button>
+    </div>`:`<span style="font-family:var(--mono);font-size:10px;color:var(--dim)">${range}</span>`;
+
+  let extra='';
+  if(mode==='year'){
+    const hasPartial=g.years.some(y=>y.partial&&y.chg!=null);
+    const trs=[...g.years].reverse().map(y=>{
+      const cc=y.chg==null?'var(--muted)':y.chg>=0?'var(--green)':'var(--red)';
+      return `<tr><td style="font-family:var(--mono);font-weight:700">${y.yr}${y.partial?' <span class="tag" style="background:#E8B84B22;color:#E8B84B;border-color:#E8B84B33">en curso</span>':''}</td>
+        <td style="font-family:var(--mono);text-align:right;color:var(--green);font-weight:700">${$(Math.round(y.total))}</td>
+        <td style="font-family:var(--mono);text-align:right">${y.n}</td>
+        <td style="font-family:var(--mono);text-align:right;color:${cc};font-weight:700">${y.chg==null?'—':`${y.chg>=0?'▲ +':'▼ '}${pct(y.chg)}`}</td></tr>`;
+    }).join('');
+    extra=`<div style="color:var(--muted);font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;margin:18px 0 8px">Resumen por año</div>
+      <div class="g-table-wrap"><table><thead><tr><th>Año</th><th style="text-align:right">Total recibido</th><th style="text-align:right">Pagos</th><th style="text-align:right">Vs. año anterior</th></tr></thead><tbody>${trs}</tbody></table></div>
+      ${hasPartial?`<div style="color:var(--dim);font-size:10px;margin-top:8px">El año en curso es parcial, por eso su variación puede verse menor de lo que será al cerrar el año.</div>`:''}`;
+  }
+
+  return `
+  <div class="g-head">
+    <button class="btn btn-ghost btn-sm" onclick="closeGrowth()">← Volver a las acciones</button>
+    <div class="g-id">
+      ${nemoLogoHtml(nemo,44)}
+      <div><div class="g-name" style="color:${col}">${esc(nemo)}</div>
+      <div class="g-sub">${p?`${esc(p.ind)} · ${fmt(p.qty)} acciones`:'Ya no está en tu portafolio'}</div></div>
+    </div>
+  </div>
+  <div class="g-kpis">${kpis}</div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 12px">
+    <div class="g-seg">
+      <button class="${mode==='pay'?'on':''}" onclick="setGrowthMode('pay')">Por pago</button>
+      <button class="${mode==='year'?'on':''}" onclick="setGrowthMode('year')">Por año</button>
+    </div>
+    ${arrows}
+  </div>
+  ${mode==='year'?`<div style="margin-bottom:10px">${trendBadgeHtml(fit)}</div>`:''}
+  ${mode==='pay'?svgPayLine(vis,col,220):svgYearBars(vis,col,220,fit)}
+  ${mode==='year'?trendNoteHtml(fit):''}
+  ${extra}`;
+}
+
+// Transición: la vista actual se desvanece y la nueva entra deslizándose
+function swapGrowthView(){
+  const host=el('growth-host');
+  if(!host){ renderPortfolio(); return; }
+  host.classList.remove('gv-in'); host.classList.add('gv-out');
+  setTimeout(()=>{
+    const h2=el('growth-host'); if(!h2) return;
+    h2.innerHTML=buildGrowthInner();
+    h2.classList.remove('gv-out'); h2.classList.add('gv-in');
+    if(h2.scrollIntoView) h2.scrollIntoView({behavior:'smooth',block:'nearest'});
+    setTimeout(()=>{ const h3=el('growth-host'); if(h3) h3.classList.remove('gv-in'); },420);
+  },180);
+}
+function refreshGrowth(){ const h=el('growth-host'); if(h) h.innerHTML=buildGrowthInner(); }
+function openGrowthIdx(i){ const nemo=(window._growthList||[])[i]; if(nemo) openGrowth(nemo); }
+function openGrowth(nemo){ window._growthNemo=nemo; window._growthMode='pay'; window._growthOff=undefined; swapGrowthView(); }
+function closeGrowth(){ window._growthNemo=null; swapGrowthView(); }
+function setGrowthMode(m){ window._growthMode=m; window._growthOff=undefined; refreshGrowth(); }
+function shiftGrowth(dir){
+  const nemo=window._growthNemo; if(!nemo) return;
+  const g=growthData(nemo);
+  const mode=window._growthMode==='year'?'year':'pay';
+  const WIN=mode==='pay'?G_PAY_WIN:G_YR_WIN;
+  const total=(mode==='pay'?g.periods:g.years).length;
+  window._growthOff=Math.max(0,Math.min(growthOffset(total,WIN)+dir,Math.max(0,total-WIN)));
+  refreshGrowth();
+}
+
+// ── METAS: OBJETIVO DE DIVIDENDO MENSUAL POR AÑO ────────────────────────────
+// Valor conseguido de un año = dividendos recibidos en el año ÷ 12 meses.
+const GOAL_WIN=10;
+const GOAL_STATUS={
+  done:{lbl:'Logrado',txt:'✓ Logrado',cls:'gs-ok',col:'#10B981'},
+  missed:{lbl:'No logrado',txt:'✕ No logrado',cls:'gs-bad',col:'#EF4444'},
+  progress:{lbl:'En curso',txt:'◔ En curso',cls:'gs-prog',col:'#E8B84B'},
+  future:{lbl:'Próximo',txt:'Próximo',cls:'gs-next',col:'#3B82F6'},
+  nogoal:{lbl:'Sin objetivo',txt:'Sin objetivo',cls:'gs-none',col:'#6A8AAE'}
+};
+
+// Un año aparece si tiene dividendos, si tiene un objetivo definido, o si es el año actual.
+function goalRows(){
+  const cy=new Date().getFullYear();
+  const totals={};
+  DIVS.forEach(d=>{ totals[d.yr]=(totals[d.yr]||0)+d.amt; });
+  const years=new Set([cy,...Object.keys(totals).map(Number),...Object.keys(GOALS).map(Number)]);
+  return [...years].sort((a,b)=>a-b).map(yr=>{
+    const total=totals[yr]||0, got=total/12;
+    const goal=GOALS[yr]!=null?GOALS[yr]:null;
+    let status;
+    if(goal==null) status='nogoal';
+    else if(got>=goal) status='done';          // ya alcanzado (también vale para el año en curso)
+    else if(yr>cy) status='future';
+    else if(yr===cy) status='progress';        // el año en curso aún puede lograrse: no se marca "No logrado"
+    else status='missed';
+    return{yr,total,got,goal,pct:goal?got/goal*100:null,status,isCur:yr===cy};
+  });
+}
+
+function svgGoalsChart(rows,h=230){
+  const n=rows.length;
+  if(!n||!rows.some(r=>r.goal!=null||r.got>0)) return `<div class="empty" style="padding:28px 0;font-size:12px">Define un objetivo y registra dividendos para ver la evolución.</div>`;
+  const maxV=Math.max(...rows.map(r=>Math.max(r.got,r.goal||0)),1);
+  const W=560,H=h,pL=54,pB=28,pT=22,pR=10,cW=W-pL-pR,cH=H-pB-pT;
+  const gap=cW/n, bW=Math.min(48,Math.max(10,gap*0.55));
+  const yP=v=>pT+cH-(v/maxV)*cH;
+  const fmtY=v=>v>=1e6?`${(v/1e6).toFixed(1)}M`:v>=1000?`${Math.round(v/1000)}K`:`${Math.round(v)}`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;overflow:visible">`;
+  for(let i=0;i<=4;i++){
+    const y=pT+cH*(1-i/4);
+    s+=`<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#1C2E52" stroke-width="1"/><text x="${pL-6}" y="${y+4}" text-anchor="end" fill="#6A8AAE" font-size="9" font-family="var(--mono)">${fmtY(maxV*i/4)}</text>`;
+  }
+  rows.forEach((r,i)=>{
+    const cx=pL+gap*i+gap/2, bx=cx-bW/2, m=GOAL_STATUS[r.status];
+    const bh=r.got>0?Math.max(2,(r.got/maxV)*cH):0;
+    const tid=regTip(String(r.yr),[
+      {val:$(Math.round(r.got)),color:m.col,name:'conseguido al mes'},
+      {val:r.goal!=null?$(r.goal):'—',color:'#E8EDF5',name:'objetivo mensual'},
+      {val:m.lbl,color:m.col},
+      {val:$(Math.round(r.total)),color:'#6A8AAE',name:'acumulado del año'}
+    ]);
+    s+=`<rect x="${(pL+gap*i).toFixed(1)}" y="${pT}" width="${gap.toFixed(1)}" height="${cH}" fill="transparent" data-tid="${tid}" style="cursor:default"/>`;
+    if(bh) s+=`<rect x="${bx.toFixed(1)}" y="${(pT+cH-bh).toFixed(1)}" width="${bW.toFixed(1)}" height="${bh.toFixed(1)}" fill="${m.col}" opacity="${r.status==='progress'?0.6:r.status==='nogoal'?0.5:0.9}" rx="4" pointer-events="none"/>`;
+    const topY=Math.min(bh?pT+cH-bh:Infinity,r.goal!=null?yP(r.goal):Infinity);
+    if(isFinite(topY)&&(bh||r.goal!=null)) s+=`<text x="${cx.toFixed(1)}" y="${(topY-7).toFixed(1)}" text-anchor="middle" fill="#E8EDF5" font-size="9" font-weight="700" font-family="var(--mono)" pointer-events="none">${fmtY(Math.max(r.got,0))}</text>`;
+    if(r.goal!=null){
+      const gy=yP(r.goal).toFixed(1);
+      s+=`<line x1="${(bx-7).toFixed(1)}" y1="${gy}" x2="${(bx+bW+7).toFixed(1)}" y2="${gy}" stroke="#E8EDF5" stroke-width="2.6" stroke-linecap="round" pointer-events="none"/>`;
+    }
+    s+=`<text x="${cx.toFixed(1)}" y="${H-pB+14}" text-anchor="middle" fill="#6A8AAE" font-size="9" font-family="var(--mono)" pointer-events="none">${r.yr}</text>`;
+  });
+  return s+'</svg>';
+}
+
+function renderGoals(){
+  const rows=goalRows();                       // ascendente
+  const total=rows.length;
+  const max=Math.max(0,total-GOAL_WIN);
+  const off=window._goalsOff===undefined?max:Math.min(window._goalsOff,max);
+  const vis=rows.slice(off,off+GOAL_WIN);
+  const canL=off>0, canR=off+GOAL_WIN<total;
+  const range=vis.length?`${vis[0].yr} – ${vis[vis.length-1].yr}`:'';
+
+  const evaluated=rows.filter(r=>r.status==='done'||r.status==='missed');
+  const okN=evaluated.filter(r=>r.status==='done').length;
+  const summary=evaluated.length
+    ?`<b style="color:var(--text)">${okN} de ${evaluated.length}</b> año${evaluated.length!==1?'s':''} con objetivo logrado`
+    :'Define un objetivo mensual para empezar a medir tu avance';
+
+  const trs=[...rows].reverse().map(r=>{
+    const m=GOAL_STATUS[r.status];
+    let sub='';
+    if(r.status==='missed') sub=`Faltaron ${$(Math.round(r.goal-r.got))} por mes`;
+    else if(r.status==='progress') sub=`Faltan ${$(Math.round(r.goal*12-r.total))} en el año`;
+    else if(r.status==='done'&&r.isCur) sub='Ya alcanzado este año';
+    const pctCell=r.goal!=null
+      ?`<div class="gs-sub">${Math.round(r.pct)}% del objetivo</div><div class="goal-bar"><div style="width:${Math.min(100,r.pct).toFixed(0)}%;background:${m.col}"></div></div>`
+      :'';
+    const actions=r.goal!=null
+      ?`<div style="display:flex;gap:4px"><button class="act-btn btn-sm" onclick="editGoal(${r.yr})" title="Editar objetivo">✏️</button><button class="del-btn btn-sm" onclick="delGoal(${r.yr})" title="Quitar objetivo">🗑️</button></div>`
+      :`<button class="act-btn btn-sm" onclick="editGoal(${r.yr})">🎯 Definir objetivo</button>`;
+    return `<tr>
+      <td style="font-family:var(--mono);font-weight:700;font-size:13px">${r.yr}${r.isCur?' <span class="tag" style="background:#E8B84B22;color:#E8B84B;border-color:#E8B84B33">año actual</span>':''}</td>
+      <td style="font-family:var(--mono);font-weight:700">${r.goal!=null?$(r.goal):'<span style="color:var(--dim)">—</span>'}${r.goal!=null?'<span class="gs-unit">/mes</span>':''}</td>
+      <td><span class="gs ${m.cls}">${m.txt}</span>${sub?`<div class="gs-sub">${sub}</div>`:''}</td>
+      <td style="font-family:var(--mono);font-weight:700;color:${r.got>0?'var(--text)':'var(--dim)'}">${$(Math.round(r.got))}<span class="gs-unit">/mes</span>${pctCell}</td>
+      <td style="font-family:var(--mono);font-weight:700;color:var(--green)">${$(Math.round(r.total))}</td>
+      <td>${actions}</td>
+    </tr>`;
+  }).join('');
+
+  const arrows=total>GOAL_WIN?`<div style="display:flex;align-items:center;gap:6px">
+      <button class="g-arrow" onclick="shiftGoals(-1)" ${canL?'':'disabled'}>‹</button>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted);min-width:96px;text-align:center">${range}</span>
+      <button class="g-arrow" onclick="shiftGoals(1)" ${canR?'':'disabled'}>›</button>
+    </div>`:`<span style="font-family:var(--mono);font-size:10px;color:var(--dim)">${range}</span>`;
+
+  const legend=[['done','Logrado'],['missed','No logrado'],['progress','En curso'],['nogoal','Sin objetivo']]
+    .map(([k,l])=>`<span class="gl-item"><i style="background:${GOAL_STATUS[k].col}"></i>${l}</span>`).join('')
+    +`<span class="gl-item"><i style="background:#E8EDF5;height:3px;width:14px;border-radius:2px"></i>Objetivo mensual</span>`;
+
+  el('page-goals').innerHTML=`
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:10px">
+    <span style="font-size:18px;font-weight:700">🎯 Metas de Dividendo Mensual</span>
+    <button class="btn btn-primary" onclick="newGoal()">+ Definir objetivo</button>
+  </div>
+  <div style="color:var(--muted);font-size:12px;margin-bottom:16px">${summary}. <span style="color:var(--dim)">Valor conseguido = dividendos recibidos en el año ÷ 12 meses.</span></div>
+
+  <div class="panel" style="padding:0;margin-bottom:14px">
+    <div class="tbl-wrap goals-wrap">
+      <table>
+        <thead><tr><th>Año</th><th>Objetivo mensual</th><th>Estado</th><th>Valor conseguido</th><th>Acumulado anual</th><th></th></tr></thead>
+        <tbody>${trs}</tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px">
+      <div class="panel-title" style="margin-bottom:0">Evolución: objetivo vs. conseguido</div>
+      ${arrows}
+    </div>
+    <div style="color:var(--muted);font-size:11px;margin-bottom:12px">Cada barra es el promedio mensual conseguido en el año; la línea blanca marca el objetivo.</div>
+    <div class="gl-legend">${legend}</div>
+    ${svgGoalsChart(vis,230)}
+  </div>`;
+}
+
+function shiftGoals(dir){
+  const total=goalRows().length, max=Math.max(0,total-GOAL_WIN);
+  const cur=window._goalsOff===undefined?max:Math.min(window._goalsOff,max);
+  window._goalsOff=Math.max(0,Math.min(cur+dir,max));
+  renderGoals();
+}
+
+function goalModalHtml(yr){
+  const isNew=yr==null;
+  const cy=new Date().getFullYear();
+  let selYr=yr;
+  if(isNew){ selYr=cy; while(GOALS[selYr]!=null) selYr++; }   // primer año (desde hoy) sin objetivo
+  const cur=GOALS[selYr];
+  return `
+  <div class="field"><label>Año</label><input id="g-yr" type="number" value="${selYr}" ${isNew?'':'disabled'} oninput="updateGoalHint()"/></div>
+  <div class="field"><label>Objetivo mensual (CLP)</label><input id="g-amt" type="number" value="${cur!=null?cur:''}" placeholder="Ej: 50000" oninput="updateGoalHint()"/></div>
+  <div class="hint" id="g-hint"></div>
+  <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:6px">
+    <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveGoal(${isNew?'':yr})">Guardar objetivo</button>
+  </div>`;
+}
+function updateGoalHint(){
+  const box=el('g-hint'); if(!box) return;
+  const yr=parseInt(el('g-yr').value,10), amt=parseFloat(el('g-amt').value);
+  const parts=[];
+  if(amt>0) parts.push(`Equivale a <b style="color:var(--text)">${$(Math.round(amt*12))}</b> en dividendos durante el año.`);
+  if(Number.isInteger(yr)){
+    const prev=DIVS.filter(d=>d.yr===yr-1).reduce((s,d)=>s+d.amt,0);
+    if(prev>0) parts.push(`Referencia: en ${yr-1} conseguiste <b style="color:var(--text)">${$(Math.round(prev/12))}</b> al mes.`);
+  }
+  box.innerHTML=parts.length?parts.join('<br>'):'Escribe cuánto quieres recibir por mes, en promedio, durante ese año.';
+}
+function newGoal(){ openModal('🎯 Definir objetivo mensual',goalModalHtml(null),440); updateGoalHint(); }
+function editGoal(yr){ openModal(`🎯 Objetivo ${yr}`,goalModalHtml(yr),440); updateGoalHint(); }
+function saveGoal(yrArg){
+  const yr=yrArg!=null?yrArg:parseInt(el('g-yr').value,10);
+  const amt=parseFloat(el('g-amt').value);
+  if(!Number.isInteger(yr)||yr<2000||yr>2100){ alert('Escribe un año válido (entre 2000 y 2100).'); return; }
+  if(!(amt>0)){ alert('Escribe un objetivo mensual mayor a 0.'); return; }
+  if(yrArg==null&&GOALS[yr]!=null&&!confirm(`Ya hay un objetivo para ${yr} (${$(GOALS[yr])} al mes). ¿Reemplazarlo?`)) return;
+  GOALS[yr]=Math.round(amt);
+  save(); closeModal(); render();
+}
+function delGoal(yr){
+  if(!confirm(`¿Quitar el objetivo de ${yr}? Los dividendos de ese año no se borran.`)) return;
+  delete GOALS[yr];
+  save(); render();
+}
+
+// ── PANEL — ÚLTIMOS 12 MESES: ¿EN QUÉ MESES RECIBÍ DIVIDENDOS? ─────────────
+function buildLast12Panel(){
+  const now=new Date();
+  const curYr=now.getFullYear(), curMo=now.getMonth()+1;
+
+  // 12 meses móviles terminando en el mes actual (del más antiguo al más reciente)
+  const months=[];
+  for(let i=11;i>=0;i--){
+    let mo=curMo-i, yr=curYr;
+    while(mo<1){ mo+=12; yr-=1; }
+    const pagos=DIVS.filter(d=>d.yr===yr&&d.mo===mo);
+    const total=pagos.reduce((s,d)=>s+d.amt,0);
+    const byNemo={};
+    pagos.forEach(d=>{ byNemo[d.nemo]=(byNemo[d.nemo]||0)+d.amt; });
+    months.push({yr,mo,total:Math.round(total),received:pagos.length>0,byNemo,isCur:(yr===curYr&&mo===curMo)});
+  }
+
+  const withDiv=months.filter(m=>m.received).length;
+  const total12=months.reduce((s,m)=>s+m.total,0);
+  const first=months[0], last=months[11];
+  const rangeLbl=`${MOS[first.mo-1]} ${first.yr} – ${MOS[last.mo-1]} ${last.yr}`;
+
+  const cells=months.map(m=>{
+    const lbl=`${MOS[m.mo-1]} ${m.yr}`;
+    let tid='';
+    if(m.received){
+      const rows=Object.entries(m.byNemo).sort(([,a],[,b])=>b-a)
+        .map(([nemo,amt])=>({val:$(Math.round(amt)),color:getNemoColor(nemo),name:esc(nemo)}));
+      tid=` data-tid="${regTip(lbl,rows)}"`;
+    }
+    return `<div class="l12-cell${m.received?' got':''}${m.isCur?' cur':''}"${tid}>
+      <div class="l12-mo">${MOS[m.mo-1]}<span>'${String(m.yr).slice(2)}</span></div>
+      ${m.received
+        ? `<div class="l12-check">✓</div><div class="l12-amt">${$(m.total)}</div>`
+        : `<div class="l12-none">${m.isCur?'En curso':'Sin dividendos'}</div>`}
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:8px">
+      <div class="panel-title" style="margin-bottom:0">Dividendos de los Últimos 12 Meses</div>
+      <span style="font-size:12px;font-family:var(--mono);font-weight:700;color:${withDiv>0?'var(--green)':'var(--muted)'}">${withDiv} de 12 meses con dividendos</span>
+    </div>
+    <div style="color:var(--muted);font-size:11px;margin-bottom:14px">${rangeLbl} · Total recibido: <b style="color:var(--text);font-family:var(--mono)">${$(total12)}</b></div>
+    <div class="l12-grid">${cells}</div>
+  </div>`;
+}
+
+function buildCalendarData(yr){
+  const instMeses = {};
+  const now = new Date();
+  const curYr = now.getFullYear();
+  const curMo = now.getMonth() + 1;
+
+  function calcEstimados(pagos){
+    const mesesSet = new Set(pagos.map(d=>d.mo));
+    const estimados = {};
+    mesesSet.forEach(mo=>{
+      // Último pago conocido para ese mes (el más reciente por año)
+      const pagosDelMes = pagos.filter(d=>d.mo===mo).sort((a,b)=>b.yr-a.yr);
+      estimados[mo] = pagosDelMes.length ? pagosDelMes[0].amt : 0;
+    });
+    return { mesesSet, estimados };
+  }
+
+  PORT.forEach((p)=>{
+    const pagos = DIVS.filter(d=>d.nemo===p.nemo);
+    if(!pagos.length) return;
+    const { mesesSet, estimados } = calcEstimados(pagos);
+    instMeses[p.nemo]={color:getNemoColor(p.nemo),meses:[...mesesSet].sort((a,b)=>a-b),estimados};
+  });
+
+  const portNemos = new Set(PORT.map(p=>p.nemo));
+  DIVS.forEach(d=>{
+    if(portNemos.has(d.nemo)||instMeses[d.nemo]) return;
+    const pagos=DIVS.filter(x=>x.nemo===d.nemo);
+    const { mesesSet, estimados } = calcEstimados(pagos);
+    instMeses[d.nemo]={color:getNemoColor(d.nemo),meses:[...mesesSet].sort((a,b)=>a-b),estimados};
+  });
+
+  const meses=MOS.map((_,i)=>{
+    const mo=i+1;
+
+    // ¿Es este mes un período futuro?
+    // Pasado: año < actual, o mismo año pero mes ya pasó
+    // Futuro: año > actual, o mismo año pero mes aún no llega
+    const isFuturePeriod = yr > curYr || (yr === curYr && mo > curMo);
+    const isPastPeriod   = yr < curYr || (yr === curYr && mo < curMo);
+
+    const reales = DIVS.filter(d=>d.yr===yr&&d.mo===mo);
+    const totalReal = reales.reduce((s,d)=>s+d.amt,0);
+
+    // Solo calcular esperados si es un período futuro (sin datos reales aún)
+    let esperados = [];
+    if(isFuturePeriod){
+      esperados = Object.entries(instMeses)
+        .filter(([,d])=>d.meses.includes(mo))
+        .map(([nemo,d])=>({nemo,color:d.color,estimado:Math.round(d.estimados[mo]||0)}))
+        .sort((a,b)=>b.estimado-a.estimado);
+    } else if(reales.length===0 && !isPastPeriod){
+      // mes actual sin pagos aún — mostrar estimado
+      esperados = Object.entries(instMeses)
+        .filter(([,d])=>d.meses.includes(mo))
+        .map(([nemo,d])=>({nemo,color:d.color,estimado:Math.round(d.estimados[mo]||0)}))
+        .sort((a,b)=>b.estimado-a.estimado);
+    }
+
+    const totalEst = esperados.reduce((s,d)=>s+d.estimado,0);
+    return{mo,lbl:MOS[i],esperados,reales,totalReal:Math.round(totalReal),totalEst:Math.round(totalEst),isFuturePeriod,isPastPeriod};
+  });
+  return{meses,instMeses};
+}
+
+function renderCalendar(){
+  const now=new Date();
+  const curMo=now.getMonth()+1;
+  const years=[...new Set(DIVS.map(d=>d.yr))].sort((a,b)=>b-a);
+  const cy=now.getFullYear();
+  if(!years.includes(cy)) years.unshift(cy);
+
+  const selYrEl=el('cal-yr-sel');
+  const selYr=selYrEl?parseInt(selYrEl.value):cy;
+  const isCurrentYr=selYr===cy;
+
+  const{meses,instMeses}=buildCalendarData(selYr);
+  const maxTotal=Math.max(...meses.map(m=>Math.max(m.totalReal,m.totalEst)),1);
+
+  const proxMes=isCurrentYr?meses.find(m=>m.mo>=curMo&&m.esperados.length>0):null;
+  const totalRealAnual=meses.reduce((s,m)=>s+m.totalReal,0);
+  const totalEstAnual=meses.reduce((s,m)=>s+m.totalEst,0);
+  const mesesConPago=meses.filter(m=>m.esperados.length>0||m.reales.length>0).length;
+  const isPastYear = selYr < new Date().getFullYear();
+
+  const yrOpts=years.map(y=>`<option value="${y}"${y===selYr?' selected':''}>${y}</option>`).join('');
+  const legend=Object.entries(instMeses).map(([nemo,d])=>`
+    <div class="cal-legend-item">
+      ${nemoLogoHtml(nemo,18)}
+      <span style="font-family:var(--mono);font-size:10px;color:var(--text)">${esc(nemo)}</span>
+    </div>`).join('');
+
+  const monthCards=meses.map(m=>{
+    const isPast  = isCurrentYr && m.mo < curMo;
+    const isCur   = isCurrentYr && m.mo === curMo;
+    const hasReal = m.reales.length > 0;
+    const hasEst  = m.esperados.length > 0 && m.totalEst > 0;
+    const showEst = hasEst && !hasReal; // solo mostrar est si no hay dato real
+    const barPct  = Math.round(Math.max(m.totalReal, showEst?m.totalEst:0)/maxTotal*100);
+    const barColor= hasReal?'var(--green)':showEst?'var(--gold)':'var(--dim)';
+    const dots    = (hasReal
+      ? [...new Set(m.reales.map(r=>r.nemo))].map(n=>nemoLogoHtml(n,22))
+      : m.esperados.map(e=>nemoLogoHtml(e.nemo,22,'opacity:.55'))
+    ).join('');
+
+    let content='';
+    if(hasReal){
+      content=`<div class="cal-dots">${dots}</div><div class="cal-amt">${$(m.totalReal)}</div>`;
+    } else if(showEst){
+      content=`<div class="cal-dots">${dots}</div><div class="cal-amt" style="color:var(--gold)">${$(m.totalEst)}</div><div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:1px">estimado</div>`;
+    } else if(isPastYear || isPast){
+      content=`<div class="cal-none">Sin dividendos</div>`;
+    } else {
+      content=`<div class="cal-none">Sin pagos</div>`;
+    }
+
+    return `<div class="cal-month${isCur?' cur':''}${(isPast||isPastYear)?' past':''}${(hasReal||showEst)?' has-pay':''}" onclick="calShowMonth(${m.mo})">
+      ${isCur?`<div class="cal-now-badge">HOY</div>`:''}
+      <div class="cal-month-lbl">${m.lbl}</div>
+      ${content}
+      <div class="cal-bar-wrap"><div class="cal-bar" style="background:${barColor};width:${barPct}%"></div></div>
+    </div>`;
+  }).join('');
+
+  const detMo=window._calDetailMo&&window._calDetailMo>=1&&window._calDetailMo<=12
+    ?window._calDetailMo
+    :(proxMes?.mo||meses.find(m=>m.esperados.length>0)?.mo||curMo);
+  const detData=meses[detMo-1];
+  const detHasReal=detData.reales.length>0;
+
+  // Filas del detalle = instrumentos esperados + instrumentos con pago real en ese mes
+  const detNemos=detData.esperados.map(e=>({nemo:e.nemo,estimado:e.estimado}));
+  detData.reales.forEach(r=>{ if(!detNemos.some(x=>x.nemo===r.nemo)) detNemos.push({nemo:r.nemo,estimado:0}); });
+
+  const detRows=detNemos.length>0
+    ?detNemos.map(e=>{
+        const realAmt=detData.reales.filter(r=>r.nemo===e.nemo).reduce((s,r)=>s+r.amt,0);
+        return `<div class="cal-inst-row">
+          <div style="display:flex;align-items:center;gap:10px">
+            ${nemoLogoHtml(e.nemo,26)}
+            <span style="font-family:var(--mono);font-weight:700;font-size:12px;color:var(--text)">${esc(e.nemo)}</span>
+          </div>
+          <div>
+            ${realAmt>0
+              ?`<span style="font-family:var(--mono);font-size:12px;color:var(--green);font-weight:700">✓ ${$(Math.round(realAmt))}</span>`
+              :`<span style="font-family:var(--mono);font-size:11px;color:var(--muted)">Est. ${$(e.estimado)}</span>`}
+          </div>
+        </div>`;
+      }).join('')
+    :`<div style="padding:16px 0;text-align:center;color:var(--dim);font-size:12px;font-family:var(--mono)">No hay pagos registrados ni esperados este mes</div>`;
+
+  el('page-calendar').innerHTML=`
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+    <span style="font-size:18px;font-weight:700">🗓 Calendario de Dividendos</span>
+    <select id="cal-yr-sel" onchange="renderCalendar()"
+      style="background:var(--el);border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--text);font-size:13px;font-family:var(--mono);outline:none;cursor:pointer">
+      ${yrOpts}
+    </select>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-bottom:16px">
+    <div class="mini-card" style="border-top-color:var(--green)">
+      <div class="mini-lbl">Recibido en ${selYr}</div>
+      <div class="mini-val" style="color:var(--green)">${totalRealAnual>0?$(totalRealAnual):'$0'}</div>
+    </div>
+    <div class="mini-card" style="border-top-color:var(--gold)">
+      <div class="mini-lbl">${isPastYear?`Sin estimados (año pasado)`:`Estimado ${selYr}`}</div>
+      <div class="mini-val" style="color:${isPastYear?'var(--dim)':'var(--gold)'}">${isPastYear?'—':$(totalEstAnual)}</div>
+    </div>
+    <div class="mini-card" style="border-top-color:var(--blue)">
+      <div class="mini-lbl">Meses con actividad</div>
+      <div class="mini-val" style="color:var(--blue)">${mesesConPago} / 12</div>
+    </div>
+  </div>
+
+  ${proxMes?`<div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.25);border-radius:10px;padding:10px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px">
+    <span style="font-size:18px">📬</span>
+    <div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--green);font-weight:700;text-transform:uppercase;letter-spacing:.08em">Próximo pago esperado</div>
+      <div style="font-family:var(--mono);font-size:13px;color:var(--text);font-weight:700;margin-top:2px">${MOF[proxMes.mo-1]} · ${proxMes.esperados.map(e=>esc(e.nemo)).join(', ')} · Est. ${$(proxMes.totalEst)}</div>
+    </div>
+  </div>`:''}
+
+  ${Object.keys(instMeses).length?`<div class="cal-legend">${legend}</div>`:''}
+  <div class="cal-grid">${monthCards}</div>
+
+  <div class="cal-detail">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div style="font-family:var(--mono);font-weight:700;font-size:13px;color:var(--gold)">${MOF[detMo-1]} ${selYr}</div>
+      <div style="display:flex;gap:7px">
+        ${detHasReal?`<span style="font-family:var(--mono);font-size:10px;color:var(--green);background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);border-radius:5px;padding:2px 7px">✓ Pagado</span>`:''}
+    ${detData.totalEst>0&&!detHasReal&&detData.isFuturePeriod?`<span style="font-family:var(--mono);font-size:10px;color:var(--gold);background:rgba(232,184,75,.1);border:1px solid rgba(232,184,75,.25);border-radius:5px;padding:2px 7px">Estimado</span>`:''}
+      </div>
+    </div>
+    ${detRows}
+    ${detData.totalEst>0||detHasReal?`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)20">
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted)">Total del mes</span>
+      <span style="font-family:var(--mono);font-size:14px;font-weight:700;color:${detHasReal?'var(--green)':'var(--gold)'}">${detHasReal?$(detData.totalReal):$(detData.totalEst)}</span>
+    </div>`:''}
+  </div>
+
+  <div style="padding:10px 14px;background:var(--el);border-radius:9px;border:1px solid var(--border)">
+    <span style="font-size:11px;color:var(--muted)">
+      💡 Haz clic en cualquier mes para ver el detalle. <span style="color:var(--green)">Verde = pago confirmado</span> · <span style="color:var(--gold)">Dorado = estimado basado en historial</span>
+    </span>
+  </div>`;
+}
+
+function calShowMonth(mo){ window._calDetailMo=mo; renderCalendar(); }
+
+function downloadReport(){
+  if(!window.jspdf){ alert('La librería de PDF aún está cargando. Intenta en un momento.'); return; }
+  const { jsPDF } = window.jspdf;
+
+  const yrSel = el('report-yr');
+  const yr    = yrSel ? parseInt(yrSel.value) : new Date().getFullYear();
+
+  const fDivs  = DIVS.filter(d=>d.yr===yr).sort((a,b)=>a.mo-b.mo||a.nemo.localeCompare(b.nemo));
+  const fComms = COMMS.filter(c=>c.yr===yr).sort((a,b)=>a.mo-b.mo);
+  const totD   = fDivs.reduce((s,d)=>s+d.amt,0);
+  const totC   = fComms.reduce((s,c)=>s+c.amt,0);
+  const totInv = PORT.reduce((s,p)=>s+p.qty*p.bp,0);
+  const yoc    = totInv>0?totD/totInv*100:0;
+
+  const byNemo = {};
+  fDivs.forEach(d=>{ byNemo[d.nemo]=(byNemo[d.nemo]||0)+d.amt; });
+  const byNemoArr = Object.entries(byNemo).sort(([,a],[,b])=>b-a);
+  const byMes = {};
+  fDivs.forEach(d=>{ byMes[d.mo]=(byMes[d.mo]||0)+d.amt; });
+
+  const today   = new Date();
+  const fechaStr= today.toLocaleDateString('es-CL',{day:'2-digit',month:'long',year:'numeric'});
+
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  const PW=210, PH=297, ML=18, MR=18, CW=PW-ML-MR;
+
+  // ── PALETA ──
+  const DARK  =[6,9,26];
+  const GOLD  =[232,184,75];
+  const GREEN =[16,185,129];
+  const RED   =[239,68,68];
+  const BLUE  =[59,130,246];
+  const GRAY  =[248,249,252];
+  const LGRAY =[232,236,242];
+  const MGRAY =[106,138,174];
+  const TEXT  =[26,32,53];
+
+  let y = ML;
+
+  // ── CABECERA ──
+  // Fondo oscuro
+  doc.setFillColor(...DARK);
+  doc.rect(0, 0, PW, 42, 'F');
+
+  // Ícono marca
+  doc.setFillColor(...GOLD);
+  doc.roundedRect(ML, y, 12, 12, 2, 2, 'F');
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(8);
+  doc.setTextColor(6,9,26);
+  doc.text('DT', ML+2.5, y+7.5);
+
+  // Nombre
+  doc.setTextColor(232,184,75);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(16);
+  doc.text('DividendTracker', ML+16, y+7);
+  doc.setFontSize(7);
+  doc.setTextColor(...MGRAY);
+  doc.setFont('helvetica','normal');
+  doc.text('INVERSIONES DIVIDENDERAS', ML+16, y+11.5);
+
+  // Año y título (derecha)
+  doc.setTextColor(...GOLD);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(26);
+  doc.text(String(yr), PW-MR, y+9, {align:'right'});
+  doc.setFontSize(8);
+  doc.setTextColor(...MGRAY);
+  doc.setFont('helvetica','normal');
+  doc.text('INFORME ANUAL DE DIVIDENDOS', PW-MR, y+13.5, {align:'right'});
+  doc.setFontSize(7);
+  doc.text(`Generado el ${fechaStr}`, PW-MR, y+17.5, {align:'right'});
+
+  y = 46;
+
+  // ── KPIs ──
+  const kpis=[
+    {l:'Dividendos Brutos',     v:$(Math.round(totD)),   c:GREEN},
+    {l:'Comisiones de Custodia',v:$(Math.round(totC)),   c:RED},
+    {l:'Dividendo Neto',        v:$(Math.round(totD-totC)),c:GOLD},
+    {l:'Yield on Cost',         v:pct(yoc),              c:BLUE},
+  ];
+  const kW=(CW-9)/4;
+  kpis.forEach((k,i)=>{
+    const kx=ML+i*(kW+3);
+    doc.setFillColor(...GRAY);
+    doc.roundedRect(kx, y, kW, 18, 2, 2, 'F');
+    // borde superior color
+    doc.setFillColor(...k.c);
+    doc.roundedRect(kx, y, kW, 1.5, 0.5, 0.5, 'F');
+    doc.setFontSize(6.5);
+    doc.setTextColor(...MGRAY);
+    doc.setFont('helvetica','normal');
+    doc.text(k.l.toUpperCase(), kx+3, y+6.5);
+    doc.setFontSize(11);
+    doc.setTextColor(...k.c);
+    doc.setFont('helvetica','bold');
+    doc.text(k.v, kx+3, y+13.5);
+  });
+  y += 24;
+
+  // ── HELPER para secciones ──
+  function sectionTitle(title){
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica','bold');
+    doc.setTextColor(...MGRAY);
+    doc.text(title.toUpperCase(), ML, y+4);
+    doc.setDrawColor(...LGRAY);
+    doc.setLineWidth(0.4);
+    doc.line(ML, y+5.5, ML+CW, y+5.5);
+    y += 10;
+  }
+
+  function addTable(head, body, foot){
+    doc.autoTable({
+      startY: y,
+      head: [head],
+      body: body,
+      foot: foot ? [foot] : undefined,
+      margin:{left:ML, right:MR},
+      tableWidth: CW,
+      styles:{fontSize:8.5, cellPadding:3, textColor:TEXT, font:'helvetica'},
+      headStyles:{fillColor:GRAY, textColor:MGRAY, fontSize:7, fontStyle:'bold', halign:'left'},
+      footStyles:{fillColor:GRAY, textColor:TEXT, fontSize:8.5, fontStyle:'bold'},
+      columnStyles:{},
+      alternateRowStyles:{fillColor:[252,253,255]},
+      didParseCell(data){
+        if(data.section==='foot') data.cell.styles.textColor = GREEN;
+      }
+    });
+    y = doc.lastAutoTable.finalY + 8;
+  }
+
+  // ── RESUMEN MENSUAL ──
+  sectionTitle('Resumen Mensual');
+  const mesBody = Array.from({length:12},(_,i)=>{
+    const mo=i+1, v=byMes[mo]||0;
+    const comm=fComms.find(c=>c.mo===mo);
+    if(!v && !comm) return null;
+    return [MOF[i], v?$(Math.round(v)):'—', comm?$(Math.round(comm.amt)):'—', v?$(Math.round(v-(comm?comm.amt:0))):'—'];
+  }).filter(Boolean);
+  addTable(
+    ['Mes','Dividendo Bruto','Comisión','Dividendo Neto'],
+    mesBody,
+    [`Total ${yr}`, $(Math.round(totD)), $(Math.round(totC)), $(Math.round(totD-totC))]
+  );
+
+  // ── NUEVA PÁGINA si queda poco espacio ──
+  if(y > PH-70){ doc.addPage(); y=ML; }
+
+  // ── POR INSTRUMENTO ──
+  sectionTitle('Dividendos por Instrumento');
+  const nemoBody = byNemoArr.map(([nemo,amt])=>[
+    nemo, $(Math.round(amt)), totD>0?((amt/totD)*100).toFixed(1)+'%':'—'
+  ]);
+  addTable(
+    ['Instrumento','Total Recibido','% del Total'],
+    nemoBody,
+    ['Total', $(Math.round(totD)), '100%']
+  );
+
+  if(y > PH-70){ doc.addPage(); y=ML; }
+
+  // ── DETALLE ──
+  sectionTitle('Detalle de Dividendos Recibidos');
+  const detBody = fDivs.map(d=>[MOF[d.mo-1], d.nemo, $(d.amt,2)]);
+  addTable(
+    ['Mes','Instrumento','Monto Recibido'],
+    detBody,
+    [`Total ${yr}`, '', $(Math.round(totD))]
+  );
+
+  // ── PIE DE PÁGINA ──
+  const pageCount = doc.internal.getNumberOfPages();
+  for(let i=1;i<=pageCount;i++){
+    doc.setPage(i);
+    doc.setFontSize(7);
+    doc.setTextColor(...MGRAY);
+    doc.setFont('helvetica','normal');
+    doc.text('Informe de uso personal — DividendTracker', ML, PH-8);
+    doc.setTextColor(...GOLD);
+    doc.setFont('helvetica','bold');
+    doc.text(`Pág. ${i} / ${pageCount}`, PW-MR, PH-8, {align:'right'});
+  }
+
+  doc.save(`DividendTracker_Informe_${yr}.pdf`);
+}
+
+
+function toggleReinv(){
+  PROJ.reinv=!PROJ.reinv;
+  const col=PROJ.reinv?'var(--gold)':'var(--border)';
+  const bg=PROJ.reinv?'var(--gold)':'transparent';
+  el('reinv-row').style.borderColor=col;
+  el('chk-box').style.borderColor=col;
+  el('chk-box').style.background=bg;
+  el('chk-box').textContent=PROJ.reinv?'✓':'';
+  el('chk-lbl').style.color=PROJ.reinv?'var(--gold)':'var(--muted)';
+  updateProj();
+}
+
+// ── TABS & HEADER ─────────────────────────────────────────────────────────────
+function updateHeader(){
+  const totD=DIVS.reduce((s,d)=>s+d.amt,0);
+  el('header-total').textContent=$(Math.round(totD));
+}
+
+function switchTab(tab){
+  if(tab==='portfolio') window._growthNemo=null; // al entrar a Portafolio se empieza en las tarjetas
+  CUR_TAB=tab;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+tab));
+  if(tab==='dashboard') renderDashboard();
+  else if(tab==='portfolio') renderPortfolio();
+  else if(tab==='dividends') renderDividends();
+  else if(tab==='calendar') renderCalendar();
+  else if(tab==='goals') renderGoals();
+  else if(tab==='projection') renderProjection();
+}
+
+document.querySelectorAll('.tab-btn').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+
+function render(){
+  updateHeader();
+  renderDashboard(); // siempre actualizado
+  if(CUR_TAB==='portfolio')  renderPortfolio();
+  else if(CUR_TAB==='dividends')  renderDividends();
+  else if(CUR_TAB==='calendar')   renderCalendar();
+  else if(CUR_TAB==='goals')      renderGoals();
+  else if(CUR_TAB==='projection') renderProjection();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+function buildYearlyData(years){
+  const data={};
+  years.forEach(yr=>{
+    data[yr]=Array(12).fill(0);
+    DIVS.filter(d=>d.yr===yr).forEach(d=>{ data[yr][d.mo-1]+=d.amt; });
+    data[yr]=data[yr].map(v=>Math.round(v));
+  });
+  return data;
+}
+render();
+</script>
+</body>
+</html>
